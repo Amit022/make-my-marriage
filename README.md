@@ -2,20 +2,32 @@
 
 Responsive wedding-planning application scaffold. The application is a TypeScript modular monolith with a React client and an Express API, deployed together as one Vercel project. MongoDB Atlas is the application database; Amazon S3 is reserved for photo files.
 
+## Project documentation
+
+- Product scope, permissions, user journeys, and acceptance criteria. [Product requirements](docs/PRD.md)
+- Architecture, deployment, system flows, and implementation sequence. [System design](docs/SYSTEM_DESIGN.md)
+- MongoDB collections, indexes, and consistency rules. [Database design](docs/DB_DESIGN.md)
+- Proposed routes, payloads, authorization, and errors. [API contract](docs/API_DESIGN.md)
+- Repository conventions and scaffold status. [Agent instructions](AGENTS.md)
+
 ## Local development
 
 1. Use Node.js 26 and npm.
 2. Install the dependencies with `npm install`.
-3. Copy `.env.example` to `.env` and set `MONGODB_URI` to a development MongoDB Atlas connection string. The scaffold's health route does not connect to the database yet.
-4. Run `npm run dev` to start Vite and the local Express server.
+3. Copy `.env.example` to `.env` and set `MONGODB_URI` to a development MongoDB Atlas connection string. The health route checks process liveness and does not connect to MongoDB.
+4. Set `APP_BASE_URL` to the exact browser origin. Signup and sign-in work without SMTP. For password recovery on previously verified accounts, configure `SMTP_HOST`, `SMTP_PORT`, and `AUTH_EMAIL_FROM`. Set `SMTP_USER` and `SMTP_PASSWORD` for an authenticated relay. For a local SMTP test mailbox, use its loopback host and port (often `127.0.0.1:1025`) with credentials blank.
+5. Run `npm run dev` to start Vite and the local Express server.
 
-Vite proxies `/api` to the local API server. The browser therefore uses the same origin for the web app and API during development. No identity provider is selected or configured in this scaffold.
+Vite proxies `/api` to the local API server. The browser therefore uses the same origin for the web app and API during development.
+
+Open **Start planning** to create an account. Sign in with the email and password you entered. Signup does not verify email. The account page confirms the session and supports sign-out. For password recovery, run `npm run auth:reset-worker` in a separate terminal with the same database and SMTP settings. Only previously verified accounts receive reset links.
 
 ## Scripts
 
 - `npm run dev` — run the Vite client and local Express API.
 - `npm run dev:web` — run Vite only.
 - `npm run dev:api` — run the local Express API only.
+- `npm run auth:reset-worker` — deliver queued password-reset emails.
 - `npm run build` — build the client into `public/` for Vercel's static asset serving.
 - `npm run typecheck` — type-check the client and server TypeScript.
 
@@ -23,7 +35,7 @@ Vite proxies `/api` to the local API server. The browser therefore uses the same
 
 Connect the repository root as one Vercel project. Vercel detects the Express entry point at `src/index.ts`; the build writes the React app and its assets to `public/`. Vercel serves those static files and routes dynamic requests to the Express Function. Express handles `/api/v1/*` and returns the client entry page for other browser page routes. API responses are marked `no-store`.
 
-The Function is request-based and keeps no authoritative state in process memory. MongoDB will own persistent application state and sessions. Photo bytes will upload directly from the browser to S3 after the API grants a short-lived, object-specific URL; they must not pass through the Function.
+The Function is request-based and keeps no authoritative state in process memory. MongoDB stores planner accounts, sessions, authentication rate limits, and queued password-reset requests. Run `npm run auth:reset-worker` as a separate persistent Node.js process with the repository dependencies installed and the same database, SMTP settings, and HTTPS `APP_BASE_URL` as the API. Set the same database and SMTP variables in Vercel with an HTTPS `APP_BASE_URL` for the deployed browser origin. Photo bytes will upload directly from the browser to S3 after the API grants a short-lived, object-specific URL; they must not pass through the Function.
 
 ## Source layout
 
@@ -32,4 +44,4 @@ The Function is request-based and keeps no authoritative state in process memory
 - `src/server/infrastructure/` — external adapters such as MongoDB, S3, identity, and email.
 - `src/shared/contracts/` — client-safe API request and response contracts.
 
-Keep role and wedding authorization in server modules. Identity-provider configuration and product workflows are intentionally not implemented yet.
+Keep role and wedding authorization in server modules. Wedding workspaces and guest workflows are future work.

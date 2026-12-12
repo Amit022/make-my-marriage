@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { SectionHeading } from "./SectionHeading.js";
 
 const steps = [
@@ -24,7 +25,7 @@ export function HowItWorksSection() {
             title="How it works"
             description="Go from scattered notes to a shared wedding plan in three straightforward steps."
           />
-          <button type="button" className="button button-primary" disabled>Start planning</button>
+          <Link to="/sign-up" className="button button-primary">Start planning</Link>
         </div>
         <ol className="card-grid card-grid-three">
           {steps.map((step, index) => (

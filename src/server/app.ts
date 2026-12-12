@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import express, { type ErrorRequestHandler } from "express";
+import { authRouter } from "./modules/auth/routes.js";
 import { healthRouter } from "./modules/health/routes.js";
 
 export function createApp() {
@@ -7,6 +8,7 @@ export function createApp() {
 
   app.disable("x-powered-by");
   app.use(express.json({ limit: "64kb" }));
+  app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/health", healthRouter);
 
   app.use((req, res, next) => {
@@ -30,6 +32,17 @@ export function createApp() {
   });
 
   const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+    if (error?.type === "entity.parse.failed" || error?.type === "entity.too.large") {
+      const tooLarge = error.type === "entity.too.large";
+      res.status(tooLarge ? 413 : 400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: tooLarge ? "The request is too large." : "The request body must be valid JSON.",
+        },
+      });
+      return;
+    }
+
     // Avoid returning exception details, which may contain request or provider data.
     console.error("Unhandled API error", error instanceof Error ? error.name : "unknown");
     res.status(500).json({

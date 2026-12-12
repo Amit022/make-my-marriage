@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { PlannerPreview } from "./PlannerPreview.js";
 
 export function HeroSection() {
@@ -10,7 +11,7 @@ export function HeroSection() {
             <p>One shared wedding plan for every event, guest, and detail—so your people can help, and you stay present.</p>
           </div>
           <div className="action-group">
-            <button type="button" className="button button-primary button-large" disabled>Start planning</button>
+            <Link to="/sign-up" className="button button-primary button-large">Start planning</Link>
             <a href="#how-it-works" className="button button-secondary button-large">Explore how it works</a>
           </div>
         </div>

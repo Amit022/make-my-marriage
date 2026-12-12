@@ -1,0 +1,434 @@
+# Make My Marriage — API Contract
+
+**Document type:** REST API design  
+**Status:** Draft for engineering review  
+**Version:** 1.0  
+**Updated:** 11 December 2026  
+**Companion docs:** [PRD](PRD.md) · [System Design](SYSTEM_DESIGN.md) · [MongoDB Design](DB_DESIGN.md)
+
+## 1. API conventions
+
+- Base path: `/api/v1`.
+- Transport: HTTPS, JSON request/response except direct browser-to-S3 file transfer.
+- Authentication: planner routes use secure HttpOnly session cookie; guest routes use an exchanged scoped guest-session cookie. Planner email/password authentication is approved and implemented. The guest auth design remains proposed.
+- Identifiers: MongoDB ObjectIds are serialized as 24-character strings.
+- Dates/times: ISO 8601 UTC timestamps; wedding timezone is used for display and event interpretation.
+- Money: integer `amountMinor` plus ISO 4217 `currency`.
+- Lists: cursor pagination for large collections; default `limit=25`, max `limit=100` (proposed).
+- Every planner route includes `weddingId` in the path and checks membership server-side.
+- Mutations validate allowlisted fields and return the saved record or a stable error object.
+- Never expose MongoDB credentials, S3 credentials, token hashes, internal notes to guests, or raw signed URL values in logs.
+
+### 1.1 Standard error response
+
+```json
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "You do not have permission to perform this action.",
+    "requestId": "req_01J...",
+    "details": []
+  }
+}
+```
+
+Suggested codes: `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `RATE_LIMITED`, `TOKEN_EXPIRED`, `TOKEN_REVOKED`, `UPLOAD_INVALID`, `UPLOAD_EXPIRED`, `DEPENDENCY_UNAVAILABLE`, `INTERNAL_ERROR`.
+
+Use 400 for malformed input, 401 for missing/invalid auth, 403 for role/scope denial, 404 for missing or out-of-scope resource (avoid leaking existence), 409 for state/version conflicts, 413 for size limit, 429 for rate limit, and 5xx for service failures.
+
+### 1.2 Pagination
+
+Request: `?limit=25&cursor=<opaque>`  
+Response:
+
+```json
+{
+  "items": [],
+  "page": { "nextCursor": null, "hasMore": false }
+}
+```
+
+Use stable sort keys and opaque cursors. Photo lists sort newest-first by `(createdAt, _id)` unless product later chooses another order.
+
+### 1.3 Common fields and updates
+
+- Responses include `id`, `createdAt`, `updatedAt`, and `revision` where concurrent edits matter.
+- Updates may include `expectedRevision`; return `409 CONFLICT` if the record changed since it was read.
+- Unknown request fields are rejected or ignored consistently; do not mass-assign database documents.
+
+## 2. Authentication endpoints
+
+Planner authentication uses email/password and MongoDB-backed opaque sessions. Password fields require a non-empty value. Signup activates the account immediately. SMTP recovery is available only for accounts whose email was previously verified.
+
+### `POST /auth/register`
+
+Public, rate-limited. Creates an active planner account without email verification.
+
+Request:
+
+```json
+{ "email": "person@example.com", "password": "...", "displayName": "Name" }
+```
+
+Response `201`:
+
+```json
+{ "status": "created" }
+```
+
+Returns `409` if an active or disabled account already uses the address. A pending account from the previous verification flow can complete registration with fresh credentials.
+
+### `POST /auth/login`
+
+Request `{ "email": "person@example.com", "password": "..." }`. On success set `Secure; HttpOnly; SameSite=Lax` cookie and return `{ "user": {...}, "memberships": [...] }`. The membership list is empty until workspaces are implemented. Use generic credential errors.
+
+### `POST /auth/logout`
+
+Revoke current session, clear cookie. Response `204`.
+
+### `GET /auth/me`
+
+Returns current user summary and memberships. `401` if no valid session.
+
+### `POST /auth/password/forgot`
+
+Request `{ "email": "person@example.com" }`; respond `202` with a generic message after queueing the request when recovery is configured. The worker sends a reset token only if the account is active and its email was previously verified. If SMTP configuration is missing, the API returns `503` regardless of account status.
+
+### `POST /auth/password/reset`
+
+Request `{ "token": "...", "newPassword": "..." }`; consume token, update hash, and invalidate all existing sessions.
+
+## 3. Wedding workspace and memberships
+
+### `POST /weddings`
+
+Authenticated planner. Creates wedding and admin membership for current user.
+
+Request:
+```json
+{
+  "displayName": "Aanya & Rohan",
+  "weddingDate": "2027-02-18",
+  "timeZone": "Asia/Kolkata",
+  "primaryLocation": { "name": "Jaipur", "address": "..." },
+  "currency": "INR"
+}
+```
+Response `201`: wedding summary. Event creation is not required.
+
+### `GET /weddings`
+
+Returns only current user's active memberships and wedding summaries.
+
+### `GET /weddings/:weddingId`
+
+Member only. Returns planner-visible wedding summary.
+
+### `PATCH /weddings/:weddingId`
+
+Admin only. Updates display name, date, timezone, currency, location, or settings. Require allowlisted fields.
+
+### `GET /weddings/:weddingId/members`
+
+Admin only. Returns organizers/admins without secret tokens.
+
+### `POST /weddings/:weddingId/organizer-invites`
+
+Admin only. Creates email-bound organizer invite and returns one-time share URL; no message is sent by WhatsApp API.
+
+Request `{ "email": "organizer@example.com" }`  
+Response `201` `{ "inviteId": "...", "inviteUrl": "https://.../accept-invite/<token>", "expiresAt": "..." }`.
+
+### `POST /organizer-invites/accept`
+
+Authenticated, verified email must match invite. Request `{ "token": "..." }`. Creates organizer membership and consumes invite. Response `{ "weddingId": "...", "role": "organizer" }`.
+
+### `DELETE /weddings/:weddingId/organizer-invites/:inviteId`
+
+Admin only. Revokes pending invite. `204`.
+
+### `DELETE /weddings/:weddingId/members/:userId`
+
+Admin only. Removes organizer membership and invalidates future access. `204`.
+
+## 4. Events
+
+### `GET /weddings/:weddingId/events`
+
+Member read. Query `state=upcoming|past|all`, optional `from`, `to`, `limit`, `cursor`. Returns chronological events.
+
+### `POST /weddings/:weddingId/events`
+
+Admin/organizer. Request:
+```json
+{
+  "name": "Mehendi",
+  "eventType": "custom",
+  "startsAt": "2027-02-16T10:30:00Z",
+  "endsAt": null,
+  "timeZone": "Asia/Kolkata",
+  "location": { "name": "Garden", "address": "...", "mapUrl": null },
+  "description": "",
+  "guestNotes": ""
+}
+```
+Response `201` with saved event.
+
+### `GET /weddings/:weddingId/events/:eventId`
+
+Member only, wedding-scoped.
+
+### `PATCH /weddings/:weddingId/events/:eventId`
+
+Admin/organizer. Allowlisted fields only; optional `expectedRevision`.
+
+### `DELETE /weddings/:weddingId/events/:eventId`
+
+Admin only. Require confirmation token/explicit confirmation header and record audit event. Proposed soft-delete first. Organizer receives `403 FORBIDDEN`.
+
+## 5. Tasks
+
+### `GET /weddings/:weddingId/tasks`
+
+Member read. Query filters: `status`, `assigneeId`, `dueBefore`, `dueAfter`, `eventId`, `cursor`, `limit`.
+
+### `POST /weddings/:weddingId/tasks`
+
+Admin/organizer. Request:
+```json
+{
+  "title": "Confirm final seating plan",
+  "description": "",
+  "assigneeId": "...",
+  "dueAt": "2027-02-10T12:00:00Z",
+  "status": "todo",
+  "eventId": "..."
+}
+```
+Statuses: `todo`, `in_progress`, `done`. Overdue is derived, not persisted.
+
+### `PATCH /weddings/:weddingId/tasks/:taskId`
+
+Admin/organizer. Update title, notes, assignee, dueAt, status, or event association.
+
+### `DELETE /weddings/:weddingId/tasks/:taskId`
+
+Admin/organizer. Soft-delete or archive per retention policy.
+
+## 6. Guests, event invitations, and RSVP
+
+### `GET /weddings/:weddingId/guest-groups`
+
+Member read; returns custom groups/family-side labels.
+
+### `POST /weddings/:weddingId/guest-groups`
+
+Admin/organizer. Request `{ "name": "Bride's family", "kind": "custom" }`.
+
+### `GET /weddings/:weddingId/guests`
+
+Member read. Filters: `groupId`, `eventId`, `rsvpStatus`, `search`, `cursor`, `limit`. Response contains guest records and event invitation summaries; never expose link tokens.
+
+### `POST /weddings/:weddingId/guests`
+
+Admin/organizer. Request:
+```json
+{
+  "displayName": "Guest name",
+  "email": null,
+  "phone": null,
+  "groupId": "...",
+  "householdId": "...",
+  "internalNotes": ""
+}
+```
+Response `201` guest.
+
+### `PATCH /weddings/:weddingId/guests/:guestId`
+
+Admin/organizer. Updates contact/group/internal notes. Guest-facing API never returns `internalNotes`.
+
+### `DELETE /weddings/:weddingId/guests/:guestId`
+
+Admin/organizer. Archive guest and revoke its invitation grants; define cascade behavior before implementation.
+
+### `PUT /weddings/:weddingId/guests/:guestId/event-invitations/:eventId`
+
+Admin/organizer. Create/update invitation state. Request `{ "invitationStatus": "invited" }`.
+
+### `DELETE /weddings/:weddingId/guests/:guestId/event-invitations/:eventId`
+
+Admin/organizer. Remove invitation; retain RSVP/audit behavior according to retention policy.
+
+### `POST /weddings/:weddingId/guests/:guestId/rsvp-links`
+
+Admin/organizer. Creates a scoped RSVP grant for the guest (or household; choice pending). Returns raw URL only once. Store only token hash.
+
+### `GET /weddings/:weddingId/rsvps`
+
+Member read. Aggregates `eventInvitations` (the authoritative RSVP records). Filters by event, response, group, and non-response. Returns RSVP status and guest summary.
+
+### `PATCH /weddings/:weddingId/guests/:guestId/event-invitations/:eventId/rsvp`
+
+Admin/organizer records an offline response. Request `{ "response": "attending", "partySize": null, "notes": "", "source": "offline" }`.
+
+### Guest RSVP routes
+
+`GET /guest/rsvps` returns only the grant-scoped guest/household and invited events.  
+`PUT /guest/rsvps/:eventId` creates/updates one RSVP. Request `{ "response": "attending", "partySize": null, "notes": "" }`.
+
+Responses: `attending`, `not_attending`; `maybe` and party-size fields remain product decisions. Upsert uniqueness is `(weddingId, guestId, eventId)`.
+
+## 7. Budget, vendors, expenses, and payments
+
+### Vendors
+
+- `GET /weddings/:weddingId/vendors` — member read; filters/search/pagination.
+- `POST /weddings/:weddingId/vendors` — admin/organizer; name, category, contact, agreed amount/currency, notes.
+- `GET /weddings/:weddingId/vendors/:vendorId` — member read.
+- `PATCH /weddings/:weddingId/vendors/:vendorId` — admin/organizer.
+- `DELETE /weddings/:weddingId/vendors/:vendorId` — admin/organizer archive; preserve payments.
+
+### Budget items and expenses
+
+- `GET /weddings/:weddingId/budget-items` — member read; filters category/event/vendor.
+- `POST /weddings/:weddingId/budget-items` — admin/organizer; title, category, estimate, event/vendor, notes.
+- `PATCH /weddings/:weddingId/budget-items/:itemId` — admin/organizer.
+- `GET /weddings/:weddingId/expenses` — member read.
+- `POST /weddings/:weddingId/expenses` — admin/organizer; amount, date, category, vendor/event links, notes.
+- `PATCH /weddings/:weddingId/expenses/:expenseId` — admin/organizer.
+- Delete/archive endpoints are admin/organizer and must preserve audit/financial history.
+
+### Payments
+
+- `GET /weddings/:weddingId/payments` — member read; filters `status`, `dueBefore`, `vendorId`.
+- `POST /weddings/:weddingId/payments` — admin/organizer; vendorId/expenseId, amountMinor, currency, dueAt, status.
+- `PATCH /weddings/:weddingId/payments/:paymentId` — admin/organizer; update dueAt/status/paidAt/amount.
+- `DELETE /weddings/:weddingId/payments/:paymentId` — archive with audit; do not process money.
+
+All these routes are planner-only. Budget visibility is currently specified as organizer access; if the couple later needs restricted budgets, add an explicit capability policy.
+
+## 8. Day-of schedule
+
+- `GET /weddings/:weddingId/schedule-items?date=YYYY-MM-DD` — member read, chronological.
+- `POST /weddings/:weddingId/schedule-items` — admin/organizer; title, start/end, eventId, location, contact, notes, sortOrder.
+- `PATCH /weddings/:weddingId/schedule-items/:itemId` — admin/organizer.
+- `DELETE /weddings/:weddingId/schedule-items/:itemId` — admin/organizer archive.
+- `POST /weddings/:weddingId/schedule-items/reorder` — admin/organizer; ordered list of IDs and expected revision.
+
+Guest-facing schedule projection is disabled until visibility is decided.
+
+## 9. Wedding page, invitation, and YouTube Live
+
+### Wedding page editor
+
+- `GET /weddings/:weddingId/wedding-page` — member read.
+- `PATCH /weddings/:weddingId/wedding-page` — admin/organizer; greeting, external invitationVideoUrl, guest page status, guest-facing event selection, share text.
+- `GET /guest/page` — guest-session projection only; excludes planner fields.
+
+### Event stream
+
+- `PUT /weddings/:weddingId/events/:eventId/youtube-live` — admin/organizer; `{ "youtubeUrl": "https://www.youtube.com/...", "visibility": "hidden|visible", "state": "upcoming|live|ended" }`.
+- `DELETE /weddings/:weddingId/events/:eventId/youtube-live` — admin/organizer.
+- Guest projection returns `watchUrl` only when visible. Client opens YouTube externally.
+
+### Manual share links
+
+No API sends WhatsApp messages. App builds or returns invitation URL and editable share text; user initiates `navigator.share`, WhatsApp link, or clipboard action. Reminder tracking is not in first-release API unless approved.
+
+## 10. Guest-link creation and management
+
+### `POST /weddings/:weddingId/guest-access-links`
+
+Admin/organizer. Creates a wedding-page or gallery link with an allowlisted scope. Request example:
+
+```json
+{ "purpose": "wedding_page", "scopes": ["page:read", "gallery:read", "gallery:upload"], "expiresAt": null }
+```
+
+The API stores only a token hash and returns the raw URL once. Do not permit callers to add planner, budget, guest-list, event-delete, or photo-delete scopes. A gallery-only link may use `purpose: "gallery"` and narrower scopes.
+
+### `GET /weddings/:weddingId/guest-access-links`
+
+Admin only. Lists link metadata/status but never returns raw tokens or signed URLs.
+
+### `DELETE /weddings/:weddingId/guest-access-links/:grantId`
+
+Admin only. Revokes the grant and its active guest sessions. `204`.
+
+## 11. Guest-link exchange and guest sessions
+
+### `POST /guest/access/exchange`
+
+Public but rate-limited. Request `{ "token": "raw-link-token" }`. Validate token hash, expiry, revocation, scope; create guest session; set secure HttpOnly cookie; return scope and redirect guidance. Do not return the raw token or unrelated data.
+
+### `POST /guest/access/logout`
+
+Revoke guest session and clear cookie. `204`.
+
+Guest links are proposed as scoped grants and the shared-link vs household-specific model remains open. Tokens must never authorize planner routes, guest list export, financial data, event/photo deletion, or organizer management.
+
+## 12. Photo gallery and S3
+
+### `GET /guest/gallery/photos`
+
+Gallery grant required. Query `limit`, `cursor`. Returns only ready/non-deleted photo metadata and temporary read URLs for thumbnail/display variants.
+
+### `POST /guest/gallery/upload-sessions`
+
+Gallery grant required, rate-limited. Request `{ "fileName": "photo.jpg", "contentType": "image/jpeg", "sizeBytes": 1234567 }`. Validate limits/quota and create a pending upload session. Return `{ "uploadSessionId": "...", "objectKey": "opaque", "uploadUrl": "short-lived-signed-url", "requiredHeaders": {...}, "expiresAt": "..." }`.
+
+### `POST /guest/gallery/upload-sessions/:uploadSessionId/complete`
+
+Matching guest session only. API verifies object exists and actual type/size, then writes photo metadata with `processing` status. Idempotent completion.
+
+### `DELETE /weddings/:weddingId/photos/:photoId`
+
+Admin only. Hide photo, audit, remove S3 original and derivatives; return `202` if asynchronous deletion/retry is pending, otherwise `204`.
+
+### Media worker callback
+
+Internal authenticated endpoint or controlled worker credential updates photo derivatives/status. Never expose this route to browser/guest access.
+
+## 13. Dashboard summary endpoint
+
+### `GET /weddings/:weddingId/dashboard`
+
+Member only. Returns bounded summary data, not full collections:
+
+```json
+{
+  "wedding": { "id": "...", "displayName": "...", "weddingDate": "2027-02-18", "timeZone": "Asia/Kolkata" },
+  "nextEvent": { "id": "...", "name": "...", "startsAt": "...", "location": "..." },
+  "taskSummary": { "overdue": 2, "dueSoon": 4, "completedRecently": 3, "items": [] },
+  "rsvpSummary": [{ "eventId": "...", "eventName": "...", "invited": 100, "attending": 72, "notAttending": 8, "noResponse": 20 }],
+  "budgetSummary": { "currency": "INR", "estimatedMinor": 0, "paidMinor": 0, "remainingMinor": 0, "paymentsDueSoon": [] },
+  "availableActions": ["create_event", "add_task", "add_guest", "share_invitation"]
+}
+```
+
+The API derives action availability from the current role. Amounts are sample structure only; do not return guest/private fields unnecessarily.
+
+## 14. Audit, idempotency, and security
+
+- Audit event/photo deletion, organizer invite/revoke, role change, guest-link revoke, and significant financial edits.
+- `weddingId` in every planner resource path; server verifies membership for each request.
+- Validate body, query, URL IDs, enums, lengths, and state transitions.
+- Apply CSRF protection to cookie-authenticated write routes; same-site cookies and origin validation.
+- Rate limit auth, guest token exchange, RSVP, and upload-session endpoints.
+- Use idempotency key for upload completion and operations likely to be retried.
+- Never log password, raw token, cookie, signed URL, or full private guest records.
+- All guest endpoints return explicit DTO projections.
+
+## 15. Open API decisions
+
+1. Email/password versus managed auth provider.
+2. Invitation link per guest/household or shared link; guest lookup flow.
+3. Gallery access grant and expiration/revocation policy.
+4. RSVP extra fields and whether guest can revise response.
+5. Exact guest link exchange/session durations.
+6. Photo types, file-size limits, quota, and derivative sizes.
+7. Upload processor/Lambda callback design.
+8. Budget visibility policy (current design grants organizers read/write).
+9. Event and guest soft-delete/cascade/retention policy.
+10. Locale, currency, and timezone validation rules.

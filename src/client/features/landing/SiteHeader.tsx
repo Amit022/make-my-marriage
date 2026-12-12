@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../../components/Icon.js";
 import { NavigationLinks } from "./NavigationLinks.js";
@@ -25,8 +26,8 @@ export function SiteHeader() {
           <NavigationLinks />
         </nav>
         <div className="header-actions">
-          <button type="button" className="button button-plain" disabled>Sign in</button>
-          <button type="button" className="button button-primary" disabled>Start planning</button>
+          <Link to="/sign-in" className="button button-plain">Sign in</Link>
+          <Link to="/sign-up" className="button button-primary">Start planning</Link>
         </div>
 
         <button
@@ -46,8 +47,8 @@ export function SiteHeader() {
         <nav aria-label="Mobile navigation" className="mobile-nav">
           <NavigationLinks onNavigate={() => setMenuOpen(false)} />
           <div className="mobile-actions">
-            <button type="button" className="button button-primary" disabled>Start planning</button>
-            <button type="button" className="button button-secondary" disabled>Sign in</button>
+            <Link to="/sign-up" className="button button-primary">Start planning</Link>
+            <Link to="/sign-in" className="button button-secondary">Sign in</Link>
           </div>
         </nav>
       </div>
