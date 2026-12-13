@@ -22,6 +22,7 @@ export function configureApp(app: Express) {
       return;
     }
 
+    res.setHeader("Cache-Control", "no-store");
     res.sendFile(join(process.cwd(), "public", "index.html"), (error) => {
       if (error) next(error);
     });
