@@ -13,8 +13,10 @@ export function configureApp(app: Express) {
   app.use("/api/v1/guest/rsvp", guestRsvpRouter);
   app.use("/api/v1/weddings", weddingRouter);
 
+  app.use("/assets", express.static(join(process.cwd(), "public", "assets")));
+
   app.use((req, res, next) => {
-    if (req.method !== "GET" || req.path.startsWith("/api/")) {
+    if (req.method !== "GET" || req.path.startsWith("/api/") || req.path.startsWith("/assets/")) {
       next();
       return;
     }
