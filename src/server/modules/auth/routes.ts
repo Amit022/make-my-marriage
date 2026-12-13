@@ -2,7 +2,7 @@ import { isIP } from "node:net";
 import { Router, type Request, type Response } from "express";
 import type { z } from "zod";
 import {
-  forgotPasswordRequest, loginRequest, registerRequest, resetPasswordRequest,
+  forgotPasswordRequest, loginRequest, registerRequest, resetPasswordRequest, updateProfileRequest,
 } from "../../../shared/contracts/auth.js";
 import { authMailSettings } from "./config.js";
 import { createToken, hashPassword, hashToken, passwordMatches } from "./credentials.js";
@@ -59,7 +59,7 @@ publicMutation("/register", registerRequest, 5, async (input, _req, res) => {
   try {
     const result = await client.withSession((transaction) => transaction.withTransaction(async () => {
       const user = await users.findOneAndUpdate(
-        { emailNormalized: input.email, status: "pending", accountKind: { $ne: "organizer" } },
+        { emailNormalized: input.email, status: "pending", accountKind: { $nin: ["guest", "organizer"] } },
         {
           $set: {
             emailNormalized: input.email,
@@ -115,6 +115,23 @@ authRouter.get("/me", async (req, res) => {
     return;
   }
   res.json(await sessionResponse(user));
+});
+
+authRouter.patch("/me", async (req, res) => {
+  const user = await resolvePlanner(req);
+  if (!user) return fail(res, 401, "UNAUTHENTICATED", "Sign in to continue.");
+
+  const input = updateProfileRequest.safeParse(req.body);
+  if (!input.success) return fail(res, 400, "VALIDATION_ERROR", "Enter a name between 1 and 80 characters.");
+
+  const { users } = await getAuthStore();
+  const result = await users.updateOne(
+    { _id: user._id, status: "active", sessionVersion: user.sessionVersion },
+    { $set: { displayName: input.data.displayName, updatedAt: new Date() } },
+  );
+  if (!result.matchedCount) return fail(res, 401, "UNAUTHENTICATED", "Sign in to continue.");
+
+  res.json({ id: user._id.toHexString(), email: user.emailNormalized, displayName: input.data.displayName });
 });
 
 authRouter.post("/logout", async (req, res) => {

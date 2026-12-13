@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "../../components/Icon.js";
 import {
   createWeddingRequest, weddingCurrencies, weddingTimeZones,
@@ -33,21 +33,36 @@ const example = {
 };
 
 type TextField = "brideName" | "groomName" | "displayName" | "weddingDate" | "primaryLocation";
+const titleLimit = 120;
+
 type FieldErrors = Partial<Record<keyof WeddingDetails, string>>;
 
 export function WeddingOnboarding({
-  onCreated, onConflict,
+  onCreated, onConflict, initialWedding, onCancel,
 }: {
   onCreated: (wedding: WeddingSummary) => void;
-  onConflict: () => void;
+  onConflict?: () => void;
+  initialWedding?: WeddingSummary;
+  onCancel?: () => void;
 }) {
-  const [details, setDetails] = useState<WeddingDetails>({
+  const { id, ...initialDetails } = initialWedding ?? {};
+  const [details, setDetails] = useState<WeddingDetails>(() => ({
     brideName: "", groomName: "", displayName: "", weddingDate: "", primaryLocation: "",
-    description: "", timeZone: deviceTimeZone, currency: "",
-  });
+    description: "", timeZone: deviceTimeZone, currency: "", ...initialDetails,
+  }));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  function dismiss() {
+    dialog.current?.close();
+    onCancel?.();
+  }
 
   function change(field: keyof WeddingDetails, value: string) {
     setDetails((current) => ({ ...current, [field]: value }));
@@ -85,6 +100,21 @@ export function WeddingOnboarding({
     );
   }
 
+  function suggestion(field: "displayName" | "description", value: string) {
+    return (
+      <button
+        type="button"
+        className="wedding-suggestion"
+        onClick={() => change(field, value)}
+        disabled={saving}
+        aria-label={field === "displayName" ? "Suggest wedding title" : "Suggest description"}
+      >
+        <Icon name="auto_awesome" />
+        Suggest
+      </button>
+    );
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
@@ -105,13 +135,16 @@ export function WeddingOnboarding({
 
     setSaving(true);
     try {
-      const wedding = await apiRequest<WeddingSummary>("/weddings", result.data);
+      const wedding = id
+        ? await apiRequest<WeddingSummary>(`/weddings/${encodeURIComponent(id)}`, result.data, undefined, "PATCH")
+        : await apiRequest<WeddingSummary>("/weddings", result.data);
+      dialog.current?.close();
       onCreated(wedding);
     } catch (error) {
-      if (error instanceof AuthApiError && error.status === 409) onConflict();
+      if (error instanceof AuthApiError && error.status === 409) onConflict?.();
       setError(error instanceof AuthApiError && error.status < 500
         ? authErrorMessage(error)
-        : "We couldn’t create your workspace. Please try again.");
+        : "We couldn’t save your wedding. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -121,57 +154,96 @@ export function WeddingOnboarding({
   const bride = details.brideName.trim() || example.brideName;
   const groom = details.groomName.trim() || example.groomName;
 
+  const brideFirstName = details.brideName.trim().split(/\s+/, 1)[0];
+  const groomFirstName = details.groomName.trim().split(/\s+/, 1)[0];
+  const namedTitle = `${brideFirstName} & ${groomFirstName}’s Wedding`;
+  const suggestedTitle = brideFirstName && groomFirstName && namedTitle.length <= titleLimit ? namedTitle : "Our Wedding";
+  const place = details.primaryLocation.trim();
+  const suggestedDescription = place
+    ? `We’re celebrating our wedding in ${place} with family and friends.`
+    : "A celebration of our wedding with family and friends.";
+
+  const form = (
+    <form className="wedding-form" onSubmit={submit} noValidate aria-label={id ? "Edit wedding" : "Create your wedding workspace"}>
+      <div className="wedding-form-row">
+        {textField("brideName", "Bride’s name", 80)}
+        {textField("groomName", "Groom’s name", 80)}
+      </div>
+      <div className="wedding-suggested-field">
+        <div className="wedding-label-line">
+          <label htmlFor="displayName">Wedding title <span aria-hidden="true">*</span></label>
+          {suggestion("displayName", suggestedTitle)}
+        </div>
+        <input {...fieldProps("displayName")} placeholder={example.displayName} maxLength={titleLimit}
+          onChange={(event) => change("displayName", event.target.value)} required />
+        {fieldError("displayName")}
+      </div>
+      <div className="wedding-form-row">
+        {textField("weddingDate", "Wedding date", 10)}
+        {textField("primaryLocation", "Event place", 160)}
+      </div>
+      <div className="wedding-suggested-field">
+        <div className="wedding-label-line">
+          <label htmlFor="description">Description</label>
+          {suggestion("description", suggestedDescription)}
+        </div>
+        <textarea {...fieldProps("description")} placeholder={example.description} maxLength={1000}
+          onChange={(event) => change("description", event.target.value)} />
+        {fieldError("description")}
+      </div>
+      <label>
+        <span className="wedding-label-line">
+          <span>Time zone <span aria-hidden="true">*</span></span>
+          {!id && deviceTimeZone && details.timeZone === deviceTimeZone && <small>Suggested from device</small>}
+        </span>
+        <select {...fieldProps("timeZone")} onChange={(event) => change("timeZone", event.target.value)} required>
+          <option value="">Select a time zone</option>
+          {weddingTimeZones.map((zone) => (
+            <option key={zone} value={zone}>{zone === "Asia/Kolkata" ? "India Standard Time — Asia/Kolkata" : zone.replaceAll("_", " ")}</option>
+          ))}
+        </select>
+        {fieldError("timeZone")}
+      </label>
+      <label>
+        <span>Currency <span aria-hidden="true">*</span></span>
+        <select {...fieldProps("currency")} onChange={(event) => change("currency", event.target.value)} required>
+          <option value="">Select a currency</option>
+          {weddingCurrencies.map((code) => <option key={code} value={code}>{currencyLabel(code)}</option>)}
+        </select>
+        {fieldError("currency")}
+      </label>
+      {error && <p className="wedding-field-error" role="alert">{error}</p>}
+      <div className="wedding-submit">
+        <button className="button button-primary" disabled={saving} type="submit">
+          {saving ? "Saving…" : id ? "Save changes" : "Create wedding workspace"}
+        </button>
+        {onCancel
+          ? <button className="button button-plain" type="button" onClick={dismiss} disabled={saving}>Cancel</button>
+          : <p>You can add your first event later.</p>}
+      </div>
+    </form>
+  );
+
+  if (id) {
+    return (
+      <dialog className="wedding-dialog wedding-edit-dialog" ref={dialog} aria-labelledby="edit-wedding-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          if (!saving) dismiss();
+        }}>
+        <h2 id="edit-wedding-title">Edit wedding</h2>
+        {form}
+      </dialog>
+    );
+  }
+
   return (
     <main className="wedding-onboarding">
       <header className="wedding-intro">
         <h1>Bring your wedding to life</h1>
         <p>Set up a private space to plan your wedding together.</p>
       </header>
-      <form className="wedding-form" onSubmit={submit} noValidate aria-label="Create your wedding workspace">
-        <div className="wedding-form-row">
-          {textField("brideName", "Bride’s name", 80)}
-          {textField("groomName", "Groom’s name", 80)}
-        </div>
-        {textField("displayName", "Wedding title", 120)}
-        <div className="wedding-form-row">
-          {textField("weddingDate", "Wedding date", 10)}
-          {textField("primaryLocation", "Event place", 160)}
-        </div>
-        <label>
-          <span className="wedding-label-line">Description <small>Optional</small></span>
-          <textarea {...fieldProps("description")} placeholder={example.description} maxLength={1000}
-            onChange={(event) => change("description", event.target.value)} />
-          {fieldError("description")}
-        </label>
-        <label>
-          <span className="wedding-label-line">
-            <span>Time zone <span aria-hidden="true">*</span></span>
-            {deviceTimeZone && details.timeZone === deviceTimeZone && <small>Suggested from device</small>}
-          </span>
-          <select {...fieldProps("timeZone")} onChange={(event) => change("timeZone", event.target.value)} required>
-            <option value="">Select a time zone</option>
-            {weddingTimeZones.map((zone) => (
-              <option key={zone} value={zone}>{zone === "Asia/Kolkata" ? "India Standard Time — Asia/Kolkata" : zone.replaceAll("_", " ")}</option>
-            ))}
-          </select>
-          {fieldError("timeZone")}
-        </label>
-        <label>
-          <span>Currency <span aria-hidden="true">*</span></span>
-          <select {...fieldProps("currency")} onChange={(event) => change("currency", event.target.value)} required>
-            <option value="">Select a currency</option>
-            {weddingCurrencies.map((code) => <option key={code} value={code}>{currencyLabel(code)}</option>)}
-          </select>
-          {fieldError("currency")}
-        </label>
-        {error && <p className="wedding-field-error" role="alert">{error}</p>}
-        <div className="wedding-submit">
-          <button className="button button-primary" disabled={saving} type="submit">
-            {saving ? "Creating workspace…" : "Create wedding workspace"}
-          </button>
-          <p>You can add your first event later.</p>
-        </div>
-      </form>
+      {form}
       <section className="wedding-preview" aria-label="Wedding workspace preview">
         <div className="wedding-preview-top">
           <div className="wedding-preview-label">

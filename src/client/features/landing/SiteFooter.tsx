@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { NavigationLinks } from "./NavigationLinks.js";
 
-export function SiteFooter() {
+export function SiteFooter({ signedIn }: { signedIn: boolean }) {
   return (
     <footer className="site-footer">
       <div className="site-container footer-inner">
@@ -11,7 +11,7 @@ export function SiteFooter() {
         </div>
         <nav aria-label="Footer navigation" className="footer-nav">
           <NavigationLinks />
-          <Link to="/sign-in">Sign in</Link>
+          <Link to={signedIn ? "/account" : "/sign-in"}>{signedIn ? "Go to your wedding" : "Sign in"}</Link>
         </nav>
       </div>
     </footer>

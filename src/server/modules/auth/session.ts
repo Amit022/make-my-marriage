@@ -14,7 +14,7 @@ export function fail(res: Response, status: number, code: string, message: strin
 
 export function privateRequests(req: Request, res: Response, next: () => void) {
   res.setHeader("Cache-Control", "no-store");
-  if (req.method === "POST" && req.get("Origin") !== appUrl().origin) {
+  if (["POST", "PATCH", "PUT", "DELETE"].includes(req.method) && req.get("Origin") !== appUrl().origin) {
     fail(res, 403, "FORBIDDEN", "This request must come from the wedding planner.");
     return;
   }
@@ -76,7 +76,7 @@ export async function revokeSession(token: string) {
 export async function sessionResponse(user: PlannerAccount): Promise<PlannerSession> {
   return {
     user: { id: user._id.toHexString(), email: user.emailNormalized, displayName: user.displayName },
-    canCreateWedding: user.accountKind !== "organizer",
+    canCreateWedding: user.accountKind === undefined || user.accountKind === "couple",
     memberships: await listMemberships(user._id),
   };
 }

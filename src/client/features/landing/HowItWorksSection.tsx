@@ -16,7 +16,7 @@ const steps = [
   },
 ];
 
-export function HowItWorksSection() {
+export function HowItWorksSection({ signedIn }: { signedIn: boolean }) {
   return (
     <section id="how-it-works" className="section section-tinted">
       <div className="site-container section-stack">
@@ -25,7 +25,7 @@ export function HowItWorksSection() {
             title="How it works"
             description="Go from scattered notes to a shared wedding plan in three straightforward steps."
           />
-          <Link to="/sign-up" className="button button-primary">Start planning</Link>
+          <Link to={signedIn ? "/account" : "/sign-up"} className="button button-primary">{signedIn ? "Go to your wedding" : "Start planning"}</Link>
         </div>
         <ol className="card-grid card-grid-three">
           {steps.map((step, index) => (

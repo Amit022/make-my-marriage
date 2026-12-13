@@ -1,0 +1,245 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { GuestWorkspace, type GuestPage } from "../guests/GuestWorkspace.js";
+import { RoleBadge } from "../../components/RoleBadge.js";
+import { Icon } from "../../components/Icon.js";
+import type { WeddingSummary } from "../../../shared/contracts/wedding.js";
+import { formatWeddingDate } from "./WeddingOnboarding.js";
+import "./wedding-overview.css";
+
+const navigation = [
+  ["dashboard", "Overview", "wedding-overview"],
+  ["event", "Events", "events"],
+  ["task_alt", "Tasks", "tasks"],
+  ["group", "Guests", "guests"],
+  ["account_balance_wallet", "Budget & Vendors", "budget"],
+  ["schedule", "Day-of Schedule", ""],
+  ["web", "Wedding Page", ""],
+  ["group_add", "Organizers", ""],
+];
+
+const actions = [
+  ["event", "Create event"], ["add_task", "Add task"], ["person_add", "Add guest"],
+  ["receipt_long", "Add expense"], ["group_add", "Invite organizer"],
+];
+
+const attention = [
+  { label: "Overdue task", date: "2 days late", title: "Confirm sound check with DJ", body: "Assigned to Arjun · Sangeet Evening", action: "Mark complete", tone: "red" },
+  { label: "Pending RSVPs", date: "36 guests", title: "36 guests haven’t replied yet", body: "Mostly out-of-town family for Wedding Ceremony", action: "Share reminder", tone: "neutral" },
+  { label: "Payment due", date: "Due Oct 12", title: "Royal Courtyard Catering", body: "₹1,85,000 second installment due", action: "Review vendor", tone: "rose" },
+];
+
+const events = [
+  { name: "Mehendi Courtyard", date: 14, time: "2:00 PM", place: "Lakeview Lawn", label: "142 / 160", tone: "green", invited: 160, confirmed: 142 },
+  { name: "Sangeet Evening", date: 14, time: "7:30 PM", place: "Darbar Hall", label: "168 / 200", tone: "neutral", invited: 200, confirmed: 168 },
+  { name: "Wedding Ceremony", date: 15, time: "11:00 AM", place: "Courtyard Pavilion", label: "Live ready", tone: "rose", invited: 220, confirmed: 184 },
+];
+
+const tasks = [
+  { name: "Confirm sound check with DJ", owner: "Arjun · Sangeet Evening", status: "Overdue · Oct 2", tone: "red", done: false },
+  { name: "Finalize Mehendi seating layout", owner: "Ananya · Mehendi Courtyard", status: "Due Oct 8", tone: "neutral", done: false },
+  { name: "Test YouTube Live stream key", owner: "Rohan · Wedding Ceremony", status: "Due Oct 14", tone: "neutral", done: false },
+  { name: "Share digital invitation link", owner: "Meera · All events", status: "Done", tone: "green", done: true },
+];
+
+function weddingCountdown(weddingDate: string, timeZone: string) {
+  const fields = new Intl.DateTimeFormat("en", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const [year, month, day] = ["year", "month", "day"].map((type) => fields.find((part) => part.type === type)?.value);
+  const days = (Date.parse(weddingDate) - Date.parse(`${year}-${month}-${day}`)) / 86_400_000;
+  if (days === 0) return "Wedding day";
+  if (days > 0) return `${days} ${days === 1 ? "day" : "days"} to go`;
+  return undefined;
+}
+
+function PreviewAction({ children, className, icon }: { children: ReactNode; className?: string; icon?: string }) {
+  return <button type="button" disabled className={className ?? "overview-text-action"}>
+    {icon && <Icon name={icon} />}{children}
+  </button>;
+}
+
+function Panel({ id, title, subtitle, action, actionPath, summary, footerAction, children }: {
+  id: string; title: string; subtitle: string; action: string; actionPath?: string; summary: string; footerAction: string; children: ReactNode;
+}) {
+  return (
+    <section className="overview-panel" id={id} aria-labelledby={`${id}-title`}>
+      <header>
+        <div className="overview-panel-heading">
+          <h2 id={`${id}-title`}>{title}</h2>
+          {actionPath ? <Link className="overview-text-action" to={actionPath}>{action}</Link> : <PreviewAction>{action}</PreviewAction>}
+        </div>
+        <p>{subtitle}</p>
+      </header>
+      <div className="overview-panel-body">{children}</div>
+      <footer className="overview-panel-footer"><span>{summary}</span><PreviewAction>{footerAction}</PreviewAction></footer>
+    </section>
+  );
+}
+
+export function WeddingOverview({ wedding, settings, displayName, guestPage }: {
+  wedding: WeddingSummary; settings: ReactNode; displayName: string; guestPage?: GuestPage;
+}) {
+  const [sample, setSample] = useState(true);
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!guestPage && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [guestPage, hash]);
+  const workspacePath = `/weddings/${encodeURIComponent(wedding.id)}`;
+  const guestsPath = `${workspacePath}/guests`;
+  const countdown = weddingCountdown(wedding.weddingDate, wedding.timeZone);
+  const couple = `${wedding.brideName} & ${wedding.groomName}`;
+
+  return (
+    <div className={guestPage ? "overview-layout overview-layout-guests" : "overview-layout"}>
+      <aside className="overview-sidebar">
+        <div className="overview-sidebar-heading">
+          <Link to="/">Make My Marriage</Link>
+          <p>{wedding.displayName}</p>
+        </div>
+        <nav aria-label="Wedding dashboard sections" className="overview-navigation">
+          {navigation.map(([icon, label, id], index) => {
+            const active = guestPage ? id === "guests" : index === 0;
+            const content = <><Icon name={icon} /> {label}</>;
+            if (id === "guests" || index === 0) {
+              return <Link key={label} to={id === "guests" ? guestsPath : workspacePath}
+                aria-current={active ? "page" : undefined} className={active ? "overview-nav-current" : undefined}>{content}</Link>;
+            }
+            return id
+              ? <Link key={label} to={`${workspacePath}#${id}`} onClick={(event) => {
+                if (!guestPage && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                  document.getElementById(id)?.scrollIntoView();
+                }
+              }}>{content}</Link>
+              : <span key={label} className="overview-nav-soon">{content}{label === "Organizers" && <small>Admin</small>}</span>;
+          })}
+        </nav>
+        <div className="overview-guest-card">
+          <div>
+            <h2>Guest Wedding Page</h2>
+            <span className="overview-guest-dot" aria-hidden="true" />
+            <p>Guests RSVP &amp; view photos without an account.</p>
+            <PreviewAction>Share invitation link →</PreviewAction>
+          </div>
+        </div>
+      </aside>
+
+      <header className="overview-topbar">
+        <div className="overview-topbar-details">
+          <strong>{couple}</strong>
+          <span><time dateTime={wedding.weddingDate}>{formatWeddingDate(wedding.weddingDate)}</time> · {wedding.primaryLocation}</span>
+        </div>
+        <div className="overview-topbar-actions">
+          <div className="overview-admin-identity">
+            <span className="overview-admin-name">{displayName}</span>
+            <RoleBadge role="admin" />
+          </div>
+          {settings}
+          {!guestPage && <PreviewAction className="button button-primary overview-create" icon="add">Create event</PreviewAction>}
+        </div>
+      </header>
+
+      <main className="overview-main" id="wedding-overview">
+        {guestPage ? <GuestWorkspace weddingId={wedding.id} page={guestPage} /> : <>
+          <header className="overview-heading">
+            <div>
+              <div className="overview-kicker">
+                <span>Wedding overview</span>
+                {(sample || countdown) && <span className="overview-countdown">{[sample && "Sample data", countdown].filter(Boolean).join(" · ")}</span>}
+              </div>
+              <h1>Welcome back, {couple}</h1>
+              <p>Here is what is coming up for your {wedding.primaryLocation} celebration and what needs your attention next.</p>
+            </div>
+            <PreviewAction className="button button-secondary overview-share" icon="share">Share invitation</PreviewAction>
+          </header>
+
+          <div className="overview-quick-actions" aria-label="Planning actions">
+            {actions.map(([icon, label]) => label === "Add guest"
+              ? <Link key={label} className="overview-action-pill" to={`${guestsPath}/new`}><Icon name={icon} /> {label}</Link>
+              : <PreviewAction key={label} className="overview-action-pill" icon={icon}>{label}</PreviewAction>)}
+          </div>
+
+          <section className="overview-attention" aria-labelledby="attention-title">
+            <header>
+              <h2 id="attention-title"><Icon name="notifications_active" /> Needs attention</h2>
+              <span>{sample ? "3 items" : "0 items"}</span>
+            </header>
+            {sample ? (
+              <div className="overview-attention-grid">
+                {attention.map((item) => (
+                  <article key={item.title}>
+                    <div className="overview-attention-label"><span className="overview-tag" data-tone={item.tone}>{item.label}</span><small>{item.date}</small></div>
+                    <h3>{item.title}</h3>
+                    <p>{item.body}</p>
+                    <PreviewAction>{item.action}</PreviewAction>
+                  </article>
+                ))}
+              </div>
+            ) : <p>Upcoming deadlines and reminders will appear here as you plan your wedding.</p>}
+          </section>
+
+          <div className="overview-panels">
+            <Panel id="events" title="Upcoming events" subtitle="Chronological schedule for your weekend" action="See all events"
+              summary={sample ? "3 events scheduled across 2 days" : "No events scheduled"} footerAction="+ Add event">
+              {sample ? <ul className="overview-rows">{events.map((event) => (
+                <li key={event.name}>
+                  <span className="overview-date"><small>NOV</small><strong>{event.date}</strong></span>
+                  <div><h3>{event.name}</h3><p>{event.time} · {event.place}</p></div>
+                  <span className="overview-tag" data-tone={event.tone}>{event.label}</span>
+                </li>
+              ))}</ul> : <p>Event creation is coming soon.</p>}
+            </Panel>
+
+            <Panel id="guests" title="Guest RSVPs by event" subtitle={sample ? "184 confirmed · 36 awaiting reply" : "No guest responses yet"}
+              action="Guest list" actionPath={guestsPath} summary="Guests reply via their invitation link" footerAction="Send reminder">
+              {sample ? <ul className="overview-rsvps">{events.map((event) => (
+                <li key={event.name}>
+                  <div><h3>{event.name}</h3><span>{event.confirmed} / {event.invited}</span></div>
+                  <div className="overview-rsvp-bar" role="progressbar" aria-label={`${event.name} sample RSVPs`}
+                    aria-valuemin={0} aria-valuemax={event.invited} aria-valuenow={event.confirmed}>
+                    <span style={{ width: `${event.confirmed / event.invited * 100}%` }} />
+                  </div>
+                </li>
+              ))}</ul> : <p>Responses will appear when guests RSVP to an event.</p>}
+            </Panel>
+
+            <Panel id="tasks" title="Tasks due next" subtitle="Check off items or assign to an organizer" action="See all tasks"
+              summary={sample ? "3 open · 1 completed" : "No tasks yet"} footerAction="+ Add task">
+              {sample ? <ul className="overview-rows overview-task-rows">{tasks.map((task) => (
+                <li key={task.name}>
+                  <span className="overview-check" data-done={task.done} aria-label={task.done ? "Completed" : "Open"}>{task.done && <Icon name="check" />}</span>
+                  <div><h3>{task.done ? <s>{task.name}</s> : task.name}</h3><p>{task.owner}</p></div>
+                  <span className="overview-tag" data-tone={task.tone}>{task.status}</span>
+                </li>
+              ))}</ul> : <p>Your upcoming tasks will appear here.</p>}
+            </Panel>
+
+            <Panel id="budget" title="Budget snapshot" subtitle="Agreed vendor costs and payments" action="Budget & vendors"
+              summary={sample ? "58% of agreed budget paid" : `Wedding currency: ${wedding.currency}`} footerAction="+ Add expense">
+              {sample ? (
+                <>
+                  <dl className="overview-budget">
+                    <div><dt>Agreed</dt><dd>₹24,50,000</dd></div>
+                    <div><dt>Paid</dt><dd>₹14,20,000</dd></div>
+                    <div><dt>Remaining</dt><dd>₹10,30,000</dd></div>
+                  </dl>
+                  <div className="overview-payment">
+                    <div><p>Next payment due · Oct 12</p><h3>Royal Courtyard Catering</h3></div><span>₹1,85,000</span>
+                  </div>
+                </>
+              ) : <p>Vendor costs and payments will appear here.</p>}
+            </Panel>
+          </div>
+        </>}
+      </main>
+
+      {!guestPage && <footer className="overview-preview-footer">
+        <span>Workspace view preview</span>
+        <div>
+          <button type="button" aria-pressed={sample} onClick={() => setSample(true)}>Active workspace</button>
+          <button type="button" aria-pressed={!sample} onClick={() => setSample(false)}>New empty workspace</button>
+        </div>
+      </footer>}
+    </div>
+  );
+}

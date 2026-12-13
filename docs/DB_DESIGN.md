@@ -267,7 +267,7 @@ Indexes: `{ weddingId: 1, name: 1 }` for groups; `{ weddingId: 1, groupId: 1 }` 
 }
 ```
 
-Indexes: `{ weddingId: 1, archivedAt: 1, displayName: 1 }`; `{ weddingId: 1, groupId: 1, displayName: 1 }`; normalized contact indexes only if needed. Guest contact details and notes are planner-private.
+New guest records reserve the normalized email with a unique partial index for active records, scoped to the wedding. A compatibility lookup also checks older records. The initial guest list uses `{ weddingId: 1, archivedAt: 1, _id: -1 }` for cursor pagination. It stores optional `groupName` and `householdName` labels on the guest until group and household management are introduced. Adding a guest and their selected event invitations is transactional. Private notes from earlier records are retained in storage and excluded from the directory response. Planned indexes: `{ weddingId: 1, archivedAt: 1, displayName: 1 }`; `{ weddingId: 1, groupId: 1, displayName: 1 }`; normalized contact indexes only if needed. Guest contact details and notes are planner-private.
 
 ### 4.11 `eventInvitations`
 
@@ -461,7 +461,9 @@ Indexes: unique `{ weddingId: 1 }`; unique `{ slug: 1 }` if used. Keep guest-fac
 
 ### 4.18 `guestAccessGrants` and `guestSessions`
 
-Proposed account-free access model. Exact scopes/link type remain open.
+Email RSVP invitations use `guestEmailInvites`, unique per wedding and guest. Each record stores delivery status, worker availability time, token hash, and expiry. New grants require the matching account and record acceptance. The worker derives the link token with a server-held secret. RSVP updates are written to the matching `eventInvitations` record.
+
+The shared grant and session model below is proposed for additional guest-link workflows.
 
 ```js
 // guestAccessGrants

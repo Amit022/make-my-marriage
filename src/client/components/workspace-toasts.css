@@ -1,0 +1,66 @@
+.workspace-toasts {
+  position: fixed;
+  z-index: 50;
+  inset-block-start: 16px;
+  inset-inline-end: 16px;
+  display: grid;
+  width: min(380px, calc(100% - 32px));
+  gap: 8px;
+  pointer-events: none;
+}
+
+.workspace-toast {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--positive);
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: 0 6px 20px rgb(31 27 24 / 0.12);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+  pointer-events: auto;
+}
+
+.workspace-toast > .material-symbols-outlined {
+  color: var(--positive);
+}
+
+.workspace-toast[data-tone="error"] {
+  border-inline-start-color: var(--primary);
+}
+
+.workspace-toast[data-tone="error"] > .material-symbols-outlined,
+.workspace-toast-retry {
+  color: var(--primary-deep);
+}
+
+.workspace-toast-content {
+  padding-block: 2px;
+  overflow-wrap: anywhere;
+}
+
+.workspace-toast-retry {
+  margin-block-start: 4px;
+  min-height: 28px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.workspace-toast-close {
+  display: grid;
+  min-width: 32px;
+  min-height: 32px;
+  place-items: center;
+  margin: -4px -4px -4px 0;
+  border-radius: 8px;
+  color: var(--ink-muted);
+}
+
+.workspace-toast-close:hover {
+  background: var(--surface-soft);
+}

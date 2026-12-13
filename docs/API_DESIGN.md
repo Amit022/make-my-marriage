@@ -86,6 +86,10 @@ Revoke current session, clear cookie. Response `204`.
 
 Returns current user summary and memberships. `401` if no valid session.
 
+### `PATCH /auth/me`
+
+Authenticated planner. Accepts `{ "displayName": "Name" }` and returns the updated user summary.
+
 ### `POST /auth/password/forgot`
 
 Request `{ "email": "person@example.com" }`; respond `202` with a generic message after queueing the request when recovery is configured. The worker sends a reset token only if the account is active and its email was previously verified. If SMTP configuration is missing, the API returns `503` regardless of account status.
@@ -121,7 +125,7 @@ Member only. Returns planner-visible wedding summary.
 
 ### `PATCH /weddings/:weddingId`
 
-Admin only. Updates display name, date, timezone, currency, location, or settings. Require allowlisted fields.
+Wedding admin only. Accepts the same wedding-detail fields as creation and returns the updated wedding summary.
 
 ### `GET /weddings/:weddingId/members`
 
@@ -222,22 +226,27 @@ Admin/organizer. Request `{ "name": "Bride's family", "kind": "custom" }`.
 
 ### `GET /weddings/:weddingId/guests`
 
-Member read. Filters: `groupId`, `eventId`, `rsvpStatus`, `search`, `cursor`, `limit`. Response contains guest records and event invitation summaries; never expose link tokens.
+Wedding admin. Returns up to 50 active guests, newest first, as `{ "guests": [...], "total": number, "nextCursor": string | null }`. Supports `cursor`, `search` (name, email, or phone), `group`, and `household`. Supplying `eventId` limits the results to that active event’s invitees and adds `rsvpCounts` for the event. The optional `status` narrows the displayed invitees without changing the event totals.
+
+### `GET /weddings/:weddingId/guests/options`
+
+Wedding admin. Returns active events with date, time zone, and venue, plus the directory’s group and household labels.
 
 ### `POST /weddings/:weddingId/guests`
 
-Admin/organizer. Request:
+Wedding admin. Request:
 ```json
 {
   "displayName": "Guest name",
-  "email": null,
+  "email": "guest@example.com",
   "phone": null,
-  "groupId": "...",
-  "householdId": "...",
-  "internalNotes": ""
+  "groupName": "Friends",
+  "householdName": null,
+  "eventIds": [],
+  "sendInvite": false
 }
 ```
-Response `201` guest.
+A display name and valid email address are required for new guests. An active guest email must be unique within its wedding. Duplicate creates return `409 CONFLICT`. Planners cannot add or send an invitation to their own account email as a guest. Response `201` returns the planner guest summary: `id`, `displayName`, `email`, `phone`, `groupName`, `householdName`, and `eventIds`. Event assignment is restricted to active events in the same wedding. The Add guest UI sends `sendInvite: true` and leaves event assignment for later. The API creates the guest, assignments, and queued email atomically. Clients may omit `sendInvite` to create a guest without email delivery.
 
 ### `PATCH /weddings/:weddingId/guests/:guestId`
 
@@ -245,7 +254,7 @@ Admin/organizer. Updates contact/group/internal notes. Guest-facing API never re
 
 ### `DELETE /weddings/:weddingId/guests/:guestId`
 
-Admin/organizer. Archive guest and revoke its invitation grants; define cascade behavior before implementation.
+Wedding admin. Archives the guest and their event invitations, revokes their email RSVP link, and stops pending email delivery. Returns `204` for an archived guest in the same wedding. Existing RSVP records are preserved for history.
 
 ### `PUT /weddings/:weddingId/guests/:guestId/event-invitations/:eventId`
 
@@ -254,6 +263,14 @@ Admin/organizer. Create/update invitation state. Request `{ "invitationStatus": 
 ### `DELETE /weddings/:weddingId/guests/:guestId/event-invitations/:eventId`
 
 Admin/organizer. Remove invitation; retain RSVP/audit behavior according to retention policy.
+
+### `POST /weddings/:weddingId/guests/:guestId/send-invite`
+
+Wedding admin. Queues email for a guest with an email address. An event assignment is optional. Returns `202 { "status": "queued" }`. Guest list rows include delivery status and their per-event replies. Saving the guest and queuing email are separate operations so queue failures can be retried on the same guest.
+
+### Email invitation acceptance and RSVP
+
+`POST /guest/rsvp/read` accepts `{ "token": "..." }` and directs newly issued links to signup or sign-in for the invited email. `POST /guest/rsvp/register` accepts the invitation token and a password to create a guest account. `POST /guest/rsvp/accept` associates the invitation with the matching signed-in account. Accepted invitations return the guest name, wedding title, and assigned event details. Pre-existing links retain account-free access until expiry. `POST /guest/rsvp/reply` accepts `{ "token": "...", "eventId": "...", "response": "attending" }`. The allowed choices are `attending` and `not_attending`. Both endpoints require a valid email invitation link and only operate on that guest's active invitations.
 
 ### `POST /weddings/:weddingId/guests/:guestId/rsvp-links`
 
@@ -389,7 +406,9 @@ Internal authenticated endpoint or controlled worker credential updates photo de
 
 ### `GET /weddings/:weddingId/dashboard`
 
-Member only. Returns bounded summary data, not full collections:
+The initial endpoint requires an active admin membership for the requested wedding and returns `{ "wedding": WeddingSummary }`. Organizer dashboard permissions are pending.
+
+The following bounded summary is planned as the underlying planning modules become available:
 
 ```json
 {

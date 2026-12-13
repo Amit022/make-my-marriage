@@ -3,7 +3,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../../components/Icon.js";
 import { NavigationLinks } from "./NavigationLinks.js";
 
-export function SiteHeader() {
+export function SiteHeader({ signedIn }: { signedIn: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuToggle = useRef<HTMLButtonElement>(null);
 
@@ -26,8 +26,8 @@ export function SiteHeader() {
           <NavigationLinks />
         </nav>
         <div className="header-actions">
-          <Link to="/sign-in" className="button button-plain">Sign in</Link>
-          <Link to="/sign-up" className="button button-primary">Start planning</Link>
+          {!signedIn && <Link to="/sign-in" className="button button-plain">Sign in</Link>}
+          <Link to={signedIn ? "/account" : "/sign-up"} className="button button-primary">{signedIn ? "Go to your wedding" : "Start planning"}</Link>
         </div>
 
         <button
@@ -47,8 +47,8 @@ export function SiteHeader() {
         <nav aria-label="Mobile navigation" className="mobile-nav">
           <NavigationLinks onNavigate={() => setMenuOpen(false)} />
           <div className="mobile-actions">
-            <Link to="/sign-up" className="button button-primary">Start planning</Link>
-            <Link to="/sign-in" className="button button-secondary">Sign in</Link>
+            <Link to={signedIn ? "/account" : "/sign-up"} onClick={() => setMenuOpen(false)} className="button button-primary">{signedIn ? "Go to your wedding" : "Start planning"}</Link>
+            {!signedIn && <Link to="/sign-in" className="button button-secondary">Sign in</Link>}
           </div>
         </nav>
       </div>

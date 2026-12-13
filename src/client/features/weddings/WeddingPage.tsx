@@ -1,18 +1,44 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import type { PlannerSession } from "../../../shared/contracts/auth.js";
 import type { WeddingSummary } from "../../../shared/contracts/wedding.js";
 import { apiRequest, AuthApiError, authErrorMessage, authRequest } from "../auth/auth-api.js";
+import type { GuestPage } from "../guests/GuestWorkspace.js";
+import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
+import { RoleBadge } from "../../components/RoleBadge.js";
 import { Icon } from "../../components/Icon.js";
-import { WeddingOnboarding, formatWeddingDate } from "./WeddingOnboarding.js";
+import { WeddingOnboarding } from "./WeddingOnboarding.js";
+import { EditProfileDialog } from "./EditProfileDialog.js";
+import { WeddingOverview } from "./WeddingOverview.js";
 import "./weddings.css";
 
-export function WeddingPage({ path, weddingId }: { path: string; weddingId?: string }) {
+export function WeddingPage({ path, weddingId, guestPage }: { path: string; weddingId?: string; guestPage?: GuestPage }) {
   const navigate = useNavigate();
+  const showToast = useWorkspaceToast();
+  const signIn = useEffectEvent(() => navigate("/sign-in", { replace: true }));
   const [session, setSession] = useState<PlannerSession>();
-  const [error, setError] = useState("");
+  const [sessionFailed, setSessionFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const profileMenu = useRef<HTMLDetailsElement>(null);
+  const profileTrigger = useRef<HTMLElement>(null);
+
+  function openEditor() {
+    if (profileMenu.current) profileMenu.current.open = false;
+    setEditing(true);
+  }
+
+  function closeEditor() {
+    setEditing(false);
+    profileTrigger.current?.focus();
+  }
+
+  const refreshSession = useCallback(() => {
+    setSessionFailed(false);
+    setAttempt((count) => count + 1);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -21,77 +47,114 @@ export function WeddingPage({ path, weddingId }: { path: string; weddingId?: str
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         if (error instanceof AuthApiError && error.status === 401) {
-          navigate("/sign-in", { replace: true });
+          signIn();
           return;
         }
-        setError(authErrorMessage(error));
+        setSessionFailed(true);
+        showToast({ tone: "error", message: authErrorMessage(error), retry: refreshSession });
       });
     return () => controller.abort();
-  }, [attempt, navigate]);
+  }, [attempt, weddingId, showToast, refreshSession]);
 
   async function signOut() {
     setSigningOut(true);
-    setError("");
     try {
       await authRequest("/logout", {});
       navigate("/", { replace: true });
     } catch (error) {
-      setError(authErrorMessage(error));
+      showToast({ tone: "error", message: authErrorMessage(error) });
       setSigningOut(false);
     }
-  }
-
-  function refreshSession() {
-    setError("");
-    setAttempt((count) => count + 1);
   }
 
   const initials = session?.user.displayName.trim().split(/\s+/).slice(0, 2)
     .map((part) => Array.from(part)[0]).join("");
   const firstMembership = session?.memberships[0];
   const workspaceRole = session?.memberships.find((membership) => membership.weddingId === weddingId)?.role;
-  const roleLabel = workspaceRole === "admin" ? "Admin"
-    : workspaceRole === "organizer" ? "Organizer"
-    : !firstMembership && session?.canCreateWedding ? "Couple" : undefined;
   if (session && !weddingId && firstMembership) {
     return <Navigate to={`/weddings/${firstMembership.weddingId}`} replace />;
   }
   if (session?.canCreateWedding && path === "/account") return <Navigate to="/onboarding" replace />;
 
+  function profileControl(settings: boolean) {
+    if (!session) return null;
+    return (
+      <details
+        className="wedding-account"
+        ref={profileMenu}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && event.currentTarget.open) {
+            event.currentTarget.open = false;
+            profileTrigger.current?.focus();
+          }
+        }}
+      >
+        <summary className={settings ? "overview-settings-trigger" : "wedding-account-profile"}
+          ref={profileTrigger} aria-label={settings ? "Settings" : undefined}>
+          {settings ? <Icon name="settings" /> : (
+            <>
+              <span className="wedding-account-avatar" aria-hidden="true">{initials}</span>
+              <span className="wedding-account-name">{session.user.displayName}</span>
+              {workspaceRole && <RoleBadge role={workspaceRole} />}
+              <Icon name="expand_more" />
+            </>
+          )}
+        </summary>
+        <div className="wedding-profile-menu">
+          {settings && <button type="button" onClick={() => {
+            if (profileMenu.current) profileMenu.current.open = false;
+            setEditingProfile(true);
+          }}><Icon name="person" /> Edit profile</button>}
+          {workspaceRole === "admin" && (
+            <button type="button" onClick={openEditor}><Icon name="edit" /> Edit wedding</button>
+          )}
+          <button type="button" disabled={signingOut} onClick={signOut}>
+            <Icon name="logout" /> {signingOut ? "Signing out…" : "Sign out"}
+          </button>
+        </div>
+      </details>
+    );
+  }
+
+  if (session && weddingId) {
+    const closeProfile = () => {
+      setEditingProfile(false);
+      profileTrigger.current?.focus();
+    };
+    return (
+      <>
+        <WeddingDashboard key={weddingId} weddingId={weddingId} guestPage={guestPage}
+          editing={editing && workspaceRole === "admin"} onCloseEditor={closeEditor}
+          profile={profileControl(false)} settings={profileControl(true)} displayName={session.user.displayName} />
+        {editingProfile && <EditProfileDialog displayName={session.user.displayName} onClose={closeProfile} onSaved={(user) => {
+          setSession({ ...session, user });
+          closeProfile();
+        }} />}
+      </>
+    );
+  }
+
   return (
     <div className="wedding-page">
       <header className="auth-header wedding-header">
         <div className="auth-header-inner">
-          <Link to="/account" className="auth-brand wedding-wordmark">
+          <Link to="/" className="auth-brand wedding-wordmark">
             <span className="wedding-brand-mark" aria-hidden="true">M</span>
             <span>Make My Marriage</span>
           </Link>
-          {session && (
-            <div className="wedding-account">
-              <div className="wedding-account-profile">
-                <span className="wedding-account-avatar" aria-hidden="true">{initials}</span>
-                <div className="wedding-account-identity">
-                  <span className="wedding-account-name">{session.user.displayName}</span>
-                  {roleLabel && <span className="wedding-role" data-role={workspaceRole}>{roleLabel}</span>}
-                </div>
-              </div>
-              <button className="button wedding-sign-out" type="button" disabled={signingOut} onClick={signOut}>
-                <Icon name="logout" />
-                {signingOut ? "Signing out…" : "Sign out"}
-              </button>
-            </div>
-          )}
+          {profileControl(false)}
         </div>
       </header>
-      {error && <div className="wedding-status" role="alert">{error}</div>}
       {!session && (
         <main className="wedding-status">
-          {error
+          {sessionFailed
             ? <button type="button" className="button button-secondary" onClick={refreshSession}>Try again</button>
             : <p role="status">Checking your session…</p>}
         </main>
       )}
-      {session && weddingId && <WeddingDashboard key={weddingId} weddingId={weddingId} />}
       {session && !weddingId && (session.canCreateWedding
         ? <WeddingOnboarding onCreated={(wedding) => {
           setSession({ ...session, memberships: [{ weddingId: wedding.id, role: "admin" }] });
@@ -102,38 +165,55 @@ export function WeddingPage({ path, weddingId }: { path: string; weddingId?: str
   );
 }
 
-function WeddingDashboard({ weddingId }: { weddingId: string }) {
+function WeddingDashboard({ weddingId, editing, onCloseEditor, profile, settings, displayName, guestPage }: {
+  weddingId: string;
+  guestPage?: GuestPage;
+  editing: boolean;
+  profile: ReactNode;
+  settings: ReactNode;
+  displayName: string;
+  onCloseEditor: () => void;
+}) {
   const navigate = useNavigate();
+  const showToast = useWorkspaceToast();
+  const signIn = useEffectEvent(() => navigate("/sign-in", { replace: true }));
   const [wedding, setWedding] = useState<WeddingSummary>();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [accessDenied, setAccessDenied] = useState(false);
+  const retry = useCallback(() => {
+    setError("");
+    setAttempt((count) => count + 1);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    apiRequest<WeddingSummary>(`/weddings/${encodeURIComponent(weddingId)}`, undefined, controller.signal)
-      .then((data) => { if (!controller.signal.aborted) setWedding(data); })
+    apiRequest<{ wedding: WeddingSummary }>(`/weddings/${encodeURIComponent(weddingId)}/dashboard`, undefined, controller.signal)
+      .then(({ wedding }) => { if (!controller.signal.aborted) setWedding(wedding); })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         if (error instanceof AuthApiError && error.status === 401) {
-          navigate("/sign-in", { replace: true });
+          signIn();
           return;
         }
-        setError(authErrorMessage(error));
+        const denied = error instanceof AuthApiError && [403, 404].includes(error.status);
+        setAccessDenied(denied);
+        const message = authErrorMessage(error);
+        setError(message);
+        showToast({ tone: "error", message, retry: denied ? undefined : retry });
       });
     return () => controller.abort();
-  }, [attempt, navigate, weddingId]);
+  }, [attempt, weddingId, showToast, retry]);
 
   if (!wedding) {
     return (
       <main className="wedding-status">
         {error ? (
           <>
-            <p role="alert">{error}</p>
-            <button className="button button-secondary" type="button" onClick={() => {
-              setError("");
-              setAttempt((count) => count + 1);
-            }}>Try again</button>
-            <Link to="/account">Go to my workspace</Link>
+            {accessDenied && <p>Wedding workspace unavailable.</p>}
+            {!accessDenied && <button className="button button-secondary" type="button" onClick={retry}>Try again</button>}
+            <Link to="/">Back to home</Link>
+            {profile}
           </>
         ) : <p role="status">Opening your wedding workspace…</p>}
       </main>
@@ -141,23 +221,12 @@ function WeddingDashboard({ weddingId }: { weddingId: string }) {
   }
 
   return (
-    <main className="wedding-dashboard">
-      <header className="wedding-dashboard-title">
-        <h1>{wedding.displayName}</h1>
-        <p>{wedding.brideName} &amp; {wedding.groomName}</p>
-        <div className="wedding-meta">
-          <span><Icon name="calendar_today" /> {formatWeddingDate(wedding.weddingDate)}</span>
-          <span><Icon name="location_on" /> {wedding.primaryLocation}</span>
-        </div>
-        {wedding.description && <p className="wedding-description">{wedding.description}</p>}
-      </header>
-      <section className="wedding-empty" aria-labelledby="first-event-title">
-        <Icon name="event" />
-        <h2 id="first-event-title">Add your first event</h2>
-        <p>Start with any ceremony or celebration. You can add the rest later.</p>
-        <button className="button button-primary" type="button" disabled aria-describedby="event-availability">Add event</button>
-        <p id="event-availability">Event creation is coming soon.</p>
-      </section>
-    </main>
+    <>
+      <WeddingOverview wedding={wedding} settings={settings} displayName={displayName} guestPage={guestPage} />
+      {editing && <WeddingOnboarding initialWedding={wedding} onCancel={onCloseEditor} onCreated={(updated) => {
+        setWedding(updated);
+        onCloseEditor();
+      }} />}
+    </>
   );
 }

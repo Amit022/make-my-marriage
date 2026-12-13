@@ -10,7 +10,7 @@
 
 Make My Marriage is a real wedding-planning product for a couple and the people they invite to organize the wedding with them. It gives the couple and organizers one shared planning workspace, and gives guests a simple wedding page for the digital invitation, event details, RSVP, YouTube Live link, and shared photos.
 
-The couple and organizers use signed-in accounts. Guests do not create product accounts. The product is intended for real wedding planning and wedding-day use, not a demo.
+The couple and organizers use signed-in accounts. New email invitations use an account with the invited email. Previously issued links remain account-free. The product is intended for real wedding planning and wedding-day use, not a demo.
 
 ## 2. Problem and product goal
 
@@ -33,11 +33,11 @@ The couple creates the wedding workspace and has admin access. Couple admins can
 
 ### Organizer
 
-An organizer is invited by a couple admin. Organizers can contribute to planning, create and edit events, and manage planning modules. They cannot delete events or photos and cannot manage organizer membership.
+An organizer is displayed as **Manager** in the UI and is invited by a couple admin. Organizers can contribute to planning, create and edit events, and manage planning modules. They cannot delete events or photos and cannot manage organizer membership.
 
 ### Guest
 
-A guest opens a wedding or invitation link. Guests do not register or log in. Their available actions are limited to the guest page, their RSVP scope, and the photo gallery.
+A guest opens a wedding or invitation link. Guests receiving a new email invitation sign in or create a guest account before accepting it. Their available actions are limited to the guest page, their RSVP scope, and the photo gallery.
 
 ## 4. Permissions
 
@@ -103,7 +103,7 @@ All permissions must be enforced by the server, not only by hiding controls in t
 
 ### Overview dashboard
 
-The dashboard should surface work that needs attention and give access to the full modules. It includes:
+The initial Overview opens after onboarding and is available to couple admins. It shows saved wedding details and a countdown. The dashboard opens with labeled sample records to preview planning modules in development. Use **New empty workspace** to see their empty states. Sample records are display only. Organizer dashboard permissions are pending. The full dashboard will include:
 
 - Wedding name/date and countdown.
 - Next upcoming event.
@@ -141,6 +141,8 @@ Each event includes name, date, start time, optional end time, location, optiona
 - Provide filters for status, owner, and due date.
 
 ### 7.4 Guests and event-specific RSVPs
+
+The guest directory lets couple admins list and add guests while keeping the shared sidebar visible. It supports search, group and household labels, assignment to existing events, and per-event RSVP filters. New guests require a name and an email address unique within that wedding. Couple admins can email one private RSVP link per guest for all of their assigned events. Adding a guest in the workspace also queues the invitation email. Couple admins can remove guests, which archives their event invitations and revokes the RSVP link. The By event view shows RSVPs for the selected event. Organizer access and group management are planned.
 
 - Planning users can add/edit guests and group them by family side, household, or custom group.
 - Planning users choose which events each guest is invited to.

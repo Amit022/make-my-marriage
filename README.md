@@ -22,12 +22,17 @@ Vite proxies `/api` to the local API server. The browser therefore uses the same
 
 Open **Start planning** to create a couple account and begin onboarding. Fill in the wedding details to open the private workspace. Returning users sign in to the same workspace and can sign out through the account menu. Signup does not verify email. Registration and workspace creation use MongoDB transactions and require a replica set, such as Atlas. For password recovery, run `npm run auth:reset-worker` in a separate terminal with the same database and SMTP settings. Only previously verified accounts receive reset links.
 
+### Guest invitation email
+
+Configure SMTP and set `GUEST_INVITE_SECRET` to a random 32-byte secret encoded in hex. Use the same value on the API and worker. `npm run dev` starts the invitation worker when configured and reloads the API and worker when `.env` changes. For a deployed app, run `npm run guests:invite-worker` as a separate persistent process with the same database and `APP_BASE_URL` as the API. The worker sends personal RSVP links that expire after 90 days. Use a local SMTP test mailbox while developing. Use **Save & send invite** with a test email address. Events are optional. The link shows assigned events when they become available. Resend’s `onboarding@resend.dev` sender can send real test messages only to the email on the Resend account. For other recipients, verify a sending domain in Resend and set `AUTH_EMAIL_FROM` to an address on that domain.
+
 ## Scripts
 
-- `npm run dev` — run the Vite client and local Express API.
+- `npm run dev` — run the Vite client, local Express API, and guest invitation worker.
 - `npm run dev:web` — run Vite only.
 - `npm run dev:api` — run the local Express API only.
 - `npm run auth:reset-worker` — deliver queued password-reset emails.
+- `npm run guests:invite-worker` — deliver queued guest invitation emails.
 - `npm run build` — build the client into `public/` for Vercel's static asset serving.
 - `npm run typecheck` — type-check the client and server TypeScript.
 

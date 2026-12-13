@@ -20,7 +20,7 @@ export function authMailSettings() {
   };
 }
 
-export function authMailer() {
+export function createMailSender() {
   const settings = authMailSettings();
   if (!settings) return null;
 
@@ -36,16 +36,19 @@ export function authMailer() {
     socketTimeout: 8_000,
   });
 
+  return async (to: string, subject: string, text: string) => {
+    await transport.sendMail({ from, to, subject, text, disableFileAccess: true, disableUrlAccess: true });
+  };
+}
+
+export function authMailer() {
+  const send = createMailSender();
+  if (!send) return null;
+
   return async (email: string, token: string) => {
     const link = new URL("/reset-password", appUrl());
     link.hash = token;
-    const action = "Reset your password";
-
-    await transport.sendMail({
-      from,
-      to: email,
-      subject: `${action} for Make My Marriage`,
-      text: `${action}: ${link.href}\n\nYou can ignore this email if you did not request it.`,
-    });
+    await send(email, "Reset your password for Make My Marriage",
+      `Reset your password: ${link.href}\n\nYou can ignore this email if you did not request it.`);
   };
 }

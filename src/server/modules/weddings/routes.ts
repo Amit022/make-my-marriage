@@ -1,18 +1,20 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import { ObjectId } from "mongodb";
 import { createWeddingRequest } from "../../../shared/contracts/wedding.js";
 import { getMongoClient } from "../../infrastructure/mongodb/client.js";
 import { fail, privateRequests, resolvePlanner } from "../auth/session.js";
 import { isDuplicateKey } from "../auth/store.js";
+import { guestRouter } from "../guests/routes.js";
 import { getWeddingStore, weddingSummary } from "./store.js";
 
 export const weddingRouter = Router();
 weddingRouter.use(privateRequests);
+weddingRouter.use(guestRouter);
 
 weddingRouter.post("/", async (req, res) => {
   const user = await resolvePlanner(req);
   if (!user) return fail(res, 401, "UNAUTHENTICATED", "Sign in to continue.");
-  if (user.accountKind === "organizer") {
+  if (user.accountKind !== undefined && user.accountKind !== "couple") {
     return fail(res, 403, "FORBIDDEN", "Only the couple can create a wedding workspace.");
   }
 
@@ -46,7 +48,32 @@ weddingRouter.post("/", async (req, res) => {
   fail(res, 409, "CONFLICT", "You already have a wedding workspace.");
 });
 
-weddingRouter.get("/:weddingId", async (req, res) => {
+function readWedding(dashboard: boolean): RequestHandler<{ weddingId: string }> {
+  return async (req, res) => {
+    const user = await resolvePlanner(req);
+    if (!user) return fail(res, 401, "UNAUTHENTICATED", "Sign in to continue.");
+    if (!ObjectId.isValid(req.params.weddingId)) return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
+
+    const { memberships, weddings } = await getWeddingStore();
+    const weddingId = new ObjectId(req.params.weddingId);
+    const membership = await memberships.findOne({ userId: user._id, weddingId, status: "active" });
+    if (!membership) return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
+    if (dashboard && membership.role !== "admin") {
+      return fail(res, 403, "FORBIDDEN", "The dashboard is currently available to wedding admins.");
+    }
+
+    const wedding = await weddings.findOne({ _id: weddingId });
+    if (!wedding) return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
+
+    const summary = weddingSummary(wedding);
+    res.json(dashboard ? { wedding: summary } : summary);
+  };
+}
+
+weddingRouter.get("/:weddingId", readWedding(false));
+weddingRouter.get("/:weddingId/dashboard", readWedding(true));
+
+weddingRouter.patch("/:weddingId", async (req, res) => {
   const user = await resolvePlanner(req);
   if (!user) return fail(res, 401, "UNAUTHENTICATED", "Sign in to continue.");
   if (!ObjectId.isValid(req.params.weddingId)) return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
@@ -54,7 +81,17 @@ weddingRouter.get("/:weddingId", async (req, res) => {
   const { memberships, weddings } = await getWeddingStore();
   const weddingId = new ObjectId(req.params.weddingId);
   const membership = await memberships.findOne({ userId: user._id, weddingId, status: "active" });
-  const wedding = membership && await weddings.findOne({ _id: weddingId });
+  if (!membership) return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
+  if (membership.role !== "admin") return fail(res, 403, "FORBIDDEN", "Only a wedding admin can edit this workspace.");
+
+  const input = createWeddingRequest.safeParse(req.body);
+  if (!input.success) return fail(res, 400, "VALIDATION_ERROR", "Check the wedding details and try again.");
+
+  const wedding = await weddings.findOneAndUpdate(
+    { _id: weddingId },
+    { $set: { ...input.data, updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
   if (!wedding) return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
 
   res.json(weddingSummary(wedding));

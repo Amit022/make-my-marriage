@@ -11,6 +11,8 @@ export const registerRequest = z.object({
   displayName: z.string().trim().min(1).max(80),
 }).strict();
 
+export const updateProfileRequest = registerRequest.pick({ displayName: true });
+
 export const loginRequest = z.object({ email, password }).strict();
 export const forgotPasswordRequest = z.object({ email }).strict();
 export const resetPasswordRequest = z.object({ token, newPassword: password }).strict();

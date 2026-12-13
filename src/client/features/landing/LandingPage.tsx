@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import type { PlannerSession } from "../../../shared/contracts/auth.js";
+import { authRequest } from "../auth/auth-api.js";
 import { ClosingSection } from "./ClosingSection.js";
 import { FeaturesSection } from "./FeaturesSection.js";
 import { GuestsSection } from "./GuestsSection.js";
@@ -9,19 +12,29 @@ import { SiteFooter } from "./SiteFooter.js";
 import { SiteHeader } from "./SiteHeader.js";
 
 export function LandingPage() {
+  const [signedIn, setSignedIn] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    authRequest<PlannerSession>("/me", undefined, controller.signal)
+      .then(() => { if (!controller.signal.aborted) setSignedIn(true); })
+      .catch(() => { /* The public home page remains available without a session. */ });
+    return () => controller.abort();
+  }, []);
+
   return (
     <div className="site-shell">
-      <SiteHeader />
+      <SiteHeader signedIn={signedIn} />
       <main>
-        <HeroSection />
+        <HeroSection signedIn={signedIn} />
         <RolesSection />
         <FeaturesSection />
-        <HowItWorksSection />
+        <HowItWorksSection signedIn={signedIn} />
         <GuestsSection />
         <PermissionsSection />
-        <ClosingSection />
+        <ClosingSection signedIn={signedIn} />
       </main>
-      <SiteFooter />
+      <SiteFooter signedIn={signedIn} />
     </div>
   );
 }

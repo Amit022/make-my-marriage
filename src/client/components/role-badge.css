@@ -1,0 +1,21 @@
+.role-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+  font: 600 11px/1.25 var(--font-body);
+  white-space: nowrap;
+}
+
+.role-badge[data-role="admin"] {
+  background: var(--positive-soft);
+  color: var(--positive-ink);
+}
+
+.role-badge[data-role="organizer"] {
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+}
