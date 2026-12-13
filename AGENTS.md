@@ -16,8 +16,8 @@ Read the relevant project documents before implementing a feature. They contain 
 
 - A TypeScript modular monolith on Node.js 26. Vite builds the React client into the generated `public/` directory. `src/index.ts` exports the Express app for Vercel, and `src/server/local.ts` runs it locally. Keep the client and `/api/v1` on one origin. The Vite proxy targets the API on port `3001` by default.
 - `src/client/` contains the welcome screen and its CSS. The PRD defines the current responsive and accessibility requirements. A standalone UI design system has yet to be added to the repository.
-- `src/server/modules/` holds domain code and routes. `GET /api/v1/health` checks process liveness. Planner account and session routes are under `/api/v1/auth`. The MongoDB client in `src/server/infrastructure/` connects lazily when called. `src/shared/contracts/` holds browser-safe contracts, including the Zod health schema.
-- Planner accounts use email/password and MongoDB-backed sessions. Signup activates the account immediately without verifying email. Wedding workspaces, planner and guest workflows, and S3 integration are future work.
+- `src/server/modules/` holds domain code and routes. `GET /api/v1/health` checks process liveness. Planner account and session routes are under `/api/v1/auth`. Workspace creation and member-scoped reads are under `/api/v1/weddings`. The MongoDB client in `src/server/infrastructure/` connects lazily when called. `src/shared/contracts/` holds browser-safe contracts, including the Zod health schema.
+- Planner accounts use email/password and MongoDB-backed sessions. Signup activates the account immediately without verifying email. Couple signup opens wedding onboarding, and the workspace dashboard reads persisted wedding details. Event creation, organizer invitations, guest workflows, and S3 integration are future work.
 
 ## Implementation guidelines
 

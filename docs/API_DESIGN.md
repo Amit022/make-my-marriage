@@ -62,7 +62,7 @@ Planner authentication uses email/password and MongoDB-backed opaque sessions. P
 
 ### `POST /auth/register`
 
-Public, rate-limited. Creates an active planner account without email verification.
+Public, rate-limited. Creates an active couple account and starts a session without email verification. Organizer registration is reserved for the future invitation flow.
 
 Request:
 
@@ -70,17 +70,13 @@ Request:
 { "email": "person@example.com", "password": "...", "displayName": "Name" }
 ```
 
-Response `201`:
-
-```json
-{ "status": "created" }
-```
+Response `201` sets the session cookie and returns the same session shape as login.
 
 Returns `409` if an active or disabled account already uses the address. A pending account from the previous verification flow can complete registration with fresh credentials.
 
 ### `POST /auth/login`
 
-Request `{ "email": "person@example.com", "password": "..." }`. On success set `Secure; HttpOnly; SameSite=Lax` cookie and return `{ "user": {...}, "memberships": [...] }`. The membership list is empty until workspaces are implemented. Use generic credential errors.
+Request `{ "email": "person@example.com", "password": "..." }`. On success set `Secure; HttpOnly; SameSite=Lax` cookie and return `{ "user": {...}, "memberships": [...] }`. The response also includes `canCreateWedding` for account eligibility. Memberships contain `weddingId` and `role` for active memberships. Use generic credential errors.
 
 ### `POST /auth/logout`
 
@@ -102,23 +98,22 @@ Request `{ "token": "...", "newPassword": "..." }`; consume token, update hash, 
 
 ### `POST /weddings`
 
-Authenticated planner. Creates wedding and admin membership for current user.
+Authenticated couple account with no active wedding membership. Creates the wedding and its initial admin membership in one transaction. Returns `409` if the account already has a workspace.
 
 Request:
 ```json
 {
-  "displayName": "Aanya & Rohan",
+  "brideName": "Aanya Sharma",
+  "groomName": "Rohan Mehta",
+  "displayName": "Aanya & Rohan’s Wedding",
   "weddingDate": "2027-02-18",
   "timeZone": "Asia/Kolkata",
-  "primaryLocation": { "name": "Jaipur", "address": "..." },
+  "primaryLocation": "Jaipur",
+  "description": "Optional wedding description",
   "currency": "INR"
 }
 ```
-Response `201`: wedding summary. Event creation is not required.
-
-### `GET /weddings`
-
-Returns only current user's active memberships and wedding summaries.
+Response `201`: wedding summary with `id`. Event creation is optional. The wedding date is a date-only value in the selected time zone.
 
 ### `GET /weddings/:weddingId`
 

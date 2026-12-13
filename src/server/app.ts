@@ -2,6 +2,7 @@ import { join } from "node:path";
 import express, { type ErrorRequestHandler } from "express";
 import { authRouter } from "./modules/auth/routes.js";
 import { healthRouter } from "./modules/health/routes.js";
+import { weddingRouter } from "./modules/weddings/routes.js";
 
 export function createApp() {
   const app = express();
@@ -10,6 +11,7 @@ export function createApp() {
   app.use(express.json({ limit: "64kb" }));
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/health", healthRouter);
+  app.use("/api/v1/weddings", weddingRouter);
 
   app.use((req, res, next) => {
     if (req.method !== "GET" || req.path.startsWith("/api/")) {

@@ -20,7 +20,7 @@ Responsive wedding-planning application scaffold. The application is a TypeScrip
 
 Vite proxies `/api` to the local API server. The browser therefore uses the same origin for the web app and API during development.
 
-Open **Start planning** to create an account. Sign in with the email and password you entered. Signup does not verify email. The account page confirms the session and supports sign-out. For password recovery, run `npm run auth:reset-worker` in a separate terminal with the same database and SMTP settings. Only previously verified accounts receive reset links.
+Open **Start planning** to create a couple account and begin onboarding. Fill in the wedding details to open the private workspace. Returning users sign in to the same workspace and can sign out through the account menu. Signup does not verify email. Registration and workspace creation use MongoDB transactions and require a replica set, such as Atlas. For password recovery, run `npm run auth:reset-worker` in a separate terminal with the same database and SMTP settings. Only previously verified accounts receive reset links.
 
 ## Scripts
 
@@ -44,4 +44,4 @@ The Function is request-based and keeps no authoritative state in process memory
 - `src/server/infrastructure/` — external adapters such as MongoDB, S3, identity, and email.
 - `src/shared/contracts/` — client-safe API request and response contracts.
 
-Keep role and wedding authorization in server modules. Wedding workspaces and guest workflows are future work.
+Keep role and wedding authorization in server modules. Event creation, organizer invitations, and guest workflows are future work.

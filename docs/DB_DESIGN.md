@@ -64,6 +64,7 @@ Planner identities only. Guests are not user accounts.
   sessionVersion: String,       // rotated when the password is reset
   passwordReset: { hash: String, expiresAt: Date }, // optional
   emailVerifiedAt: Date|null,  // null for new accounts; legacy verified accounts may recover by email
+  accountKind: "couple"|"organizer", // legacy public accounts are treated as couple accounts
   status: "pending"|"active"|"disabled",
   createdAt: Date,
   updatedAt: Date
@@ -110,15 +111,13 @@ The `authRateWindows` collection stores fixed-window counters keyed by action, h
 {
   _id: ObjectId,
   displayName: String,
-  coupleDisplayNames: [String],
-  weddingDate: Date|null,
+  brideName: String,
+  groomName: String,
+  weddingDate: String,           // YYYY-MM-DD calendar date
+  description: String,
   timeZone: String,             // IANA identifier
   currency: String,             // ISO 4217, selected per wedding
-  primaryLocation: {
-    name: String|null,
-    address: String|null,
-    mapUrl: String|null
-  },
+  primaryLocation: String,
   settings: {
     guestPageStatus: "draft"|"published",
     guestScheduleVisibility: "hidden"|"selected"|"full",
@@ -132,7 +131,7 @@ The `authRateWindows` collection stores fixed-window counters keyed by action, h
 }
 ```
 
-Indexes: `{ archivedAt: 1, weddingDate: 1 }` as appropriate; membership lookups are through `memberships`.
+The initial implementation stores the onboarding fields, creator, and timestamps. Settings, revisions, and archiving are planned. A unique `{ createdBy: 1 }` index limits each creator to one workspace. The initial membership and wedding are written in one transaction.
 
 ### 4.5 `memberships`
 

@@ -184,11 +184,10 @@ Every mutation is authorized server-side. Every planning query is scoped to memb
 
 ### 8.1 Workspace setup
 
-1. Couple completes planner registration/login.
-2. `POST /weddings` creates workspace and admin membership.
-3. Couple enters date/name/location.
-4. Couple adds suggested/custom events or skips.
-5. Dashboard shows empty states and Create event action if no event exists.
+1. Couple registration starts a session. Returning couple members sign in.
+2. Users with an active membership open their workspace. Eligible couple accounts without a membership enter the bride and groom names, wedding title, date, place, time zone, currency, and optional description.
+3. `POST /weddings` creates the workspace and the creator’s admin membership in one transaction.
+4. The private dashboard shows the wedding details and an empty event state. Event creation is a separate feature.
 
 ### 8.2 Event create/update/delete
 

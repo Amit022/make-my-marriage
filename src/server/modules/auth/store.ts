@@ -12,6 +12,7 @@ export interface PlannerAccount {
   emailNormalized: string;
   displayName: string;
   passwordHash: string;
+  accountKind?: "couple" | "organizer";
   status: "pending" | "active" | "disabled";
   emailVerifiedAt: Date | null;
   sessionVersion: string;

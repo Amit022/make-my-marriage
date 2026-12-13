@@ -3,46 +3,15 @@ import { Router, type Request, type Response } from "express";
 import type { z } from "zod";
 import {
   forgotPasswordRequest, loginRequest, registerRequest, resetPasswordRequest,
-  type PlannerSession,
 } from "../../../shared/contracts/auth.js";
-import { appUrl, authMailSettings } from "./config.js";
+import { authMailSettings } from "./config.js";
 import { createToken, hashPassword, hashToken, passwordMatches } from "./credentials.js";
-import { consumeRateLimit, getAuthStore, isDuplicateKey, type PlannerAccount } from "./store.js";
-
-const day = 24 * 60 * 60 * 1000;
-const sessionDuration = 7 * day;
-
-function fail(res: Response, status: number, code: string, message: string) {
-  res.status(status).json({ error: { code, message } });
-}
-
-function cookieSettings() {
-  const secure = appUrl().protocol === "https:";
-  return {
-    name: secure ? "__Host-planner_session" : "planner_session",
-    options: { httpOnly: true, secure, sameSite: "lax" as const, path: "/" },
-  };
-}
-
-function readSessionToken(req: Request) {
-  const { name } = cookieSettings();
-  const prefix = `${name}=`;
-  const cookie = req.headers.cookie?.split(";").map((part) => part.trim()).find((part) => part.startsWith(prefix));
-  const token = cookie?.slice(prefix.length);
-  return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : undefined;
-}
-
-function sessionResponse(user: PlannerAccount): PlannerSession {
-  return {
-    user: { id: user._id.toHexString(), email: user.emailNormalized, displayName: user.displayName },
-    memberships: [],
-  };
-}
-
-async function revokeSession(token: string) {
-  const { sessions } = await getAuthStore();
-  await sessions.updateOne({ tokenHash: hashToken(token), revokedAt: null }, { $set: { revokedAt: new Date() } });
-}
+import { consumeRateLimit, getAuthStore, isDuplicateKey } from "./store.js";
+import { getMongoClient } from "../../infrastructure/mongodb/client.js";
+import {
+  cookieSettings, createSession, fail, privateRequests, readSessionToken,
+  resolvePlanner, revokeSession, sessionResponse, setSessionCookie,
+} from "./session.js";
 
 type AuthInput = { email?: string; token?: string };
 
@@ -79,48 +48,51 @@ function publicMutation<T extends AuthInput>(
 
 export const authRouter = Router();
 
-authRouter.use((req, res, next) => {
-  res.setHeader("Cache-Control", "no-store");
-  if (req.method === "POST" && req.get("Origin") !== appUrl().origin) {
-    fail(res, 403, "FORBIDDEN", "This request must come from the wedding planner.");
-    return;
-  }
-  next();
-});
+authRouter.use(privateRequests);
 
 publicMutation("/register", registerRequest, 5, async (input, _req, res) => {
   const { users } = await getAuthStore();
+  const client = await getMongoClient();
   const now = new Date();
   const passwordHash = await hashPassword(input.password);
 
   try {
-    await users.updateOne(
-      { emailNormalized: input.email, status: "pending" },
-      {
-        $set: {
-          status: "active",
-          displayName: input.displayName,
-          passwordHash,
-          emailVerifiedAt: null,
-          sessionVersion: createToken(),
-          updatedAt: now,
+    const result = await client.withSession((transaction) => transaction.withTransaction(async () => {
+      const user = await users.findOneAndUpdate(
+        { emailNormalized: input.email, status: "pending", accountKind: { $ne: "organizer" } },
+        {
+          $set: {
+            emailNormalized: input.email,
+            status: "active",
+            accountKind: "couple",
+            displayName: input.displayName,
+            passwordHash,
+            emailVerifiedAt: null,
+            sessionVersion: createToken(),
+            updatedAt: now,
+          },
+          $setOnInsert: { createdAt: now },
+          $unset: { verification: "" },
         },
-        $setOnInsert: { createdAt: now },
-        $unset: { verification: "" },
-      },
-      { upsert: true },
-    );
+        { upsert: true, returnDocument: "after", session: transaction },
+      );
+      if (!user) throw new Error("Registration did not return an account.");
+      return { user, token: await createSession(user, transaction) };
+    }));
+    setSessionCookie(res, result.token);
+    res.status(201).json({
+      user: { id: result.user._id.toHexString(), email: input.email, displayName: result.user.displayName },
+      canCreateWedding: true,
+      memberships: [],
+    });
   } catch (error) {
     if (!isDuplicateKey(error)) throw error;
     fail(res, 409, "CONFLICT", "An account already uses this email. Try signing in.");
-    return;
   }
-
-  res.status(201).json({ status: "created" });
 });
 
 publicMutation("/login", loginRequest, 12, async ({ email, password }, req, res) => {
-  const { users, sessions } = await getAuthStore();
+  const { users } = await getAuthStore();
   const user = await users.findOne({ emailNormalized: email, status: "active" });
   const matches = await passwordMatches(password, user?.passwordHash);
   if (!user || !matches) {
@@ -128,38 +100,21 @@ publicMutation("/login", loginRequest, 12, async ({ email, password }, req, res)
     return;
   }
 
+  const response = await sessionResponse(user);
+  const token = await createSession(user);
   const previousToken = readSessionToken(req);
   if (previousToken) await revokeSession(previousToken);
-
-  const token = createToken();
-  const now = new Date();
-  await sessions.insertOne({
-    userId: user._id,
-    tokenHash: hashToken(token),
-    sessionVersion: user.sessionVersion,
-    createdAt: now,
-    expiresAt: new Date(+now + sessionDuration),
-    revokedAt: null,
-  });
-  const { name, options } = cookieSettings();
-  res.cookie(name, token, { ...options, maxAge: sessionDuration }).json(sessionResponse(user));
+  setSessionCookie(res, token);
+  res.json(response);
 });
 
 authRouter.get("/me", async (req, res) => {
-  const token = readSessionToken(req);
-  if (token) {
-    const { users, sessions } = await getAuthStore();
-    const session = await sessions.findOne({ tokenHash: hashToken(token), expiresAt: { $gt: new Date() }, revokedAt: null });
-    if (session) {
-      const user = await users.findOne({ _id: session.userId, status: "active", sessionVersion: session.sessionVersion });
-      if (user) {
-        res.json(sessionResponse(user));
-        return;
-      }
-    }
+  const user = await resolvePlanner(req);
+  if (!user) {
+    fail(res, 401, "UNAUTHENTICATED", "Sign in to continue.");
+    return;
   }
-
-  fail(res, 401, "UNAUTHENTICATED", "Sign in to continue.");
+  res.json(await sessionResponse(user));
 });
 
 authRouter.post("/logout", async (req, res) => {

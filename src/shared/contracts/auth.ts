@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { WeddingMembership } from "./wedding.js";
 
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 const password = z.string().min(1);
@@ -16,5 +17,6 @@ export const resetPasswordRequest = z.object({ token, newPassword: password }).s
 
 export interface PlannerSession {
   user: { id: string; email: string; displayName: string };
-  memberships: [];
+  canCreateWedding: boolean;
+  memberships: WeddingMembership[];
 }

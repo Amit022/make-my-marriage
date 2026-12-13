@@ -118,7 +118,7 @@ The dashboard should surface work that needs attention and give access to the fu
 ### 7.1 Account and wedding setup
 
 - A couple member can create an account with email and password and create a wedding workspace. Account creation does not require email verification.
-- Basic wedding details include couple display names, wedding date, and primary location; optional fields must not block account setup.
+- After signup, the new couple member starts a session and opens onboarding. The bride’s name, groom’s name, wedding title, wedding date, event place, time zone, and currency are required. Description is optional. An organizer or guest cannot create a workspace.
 - Event setup is optional. The couple can add suggested/custom events or skip.
 - After setup, the dashboard offers a persistent **Create event** action.
 - Setup progress can be resumed later.

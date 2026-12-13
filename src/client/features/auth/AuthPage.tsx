@@ -16,7 +16,6 @@ const forms = {
     description: "Use your email to set up a planner account.",
     path: "/register",
     action: "Create account",
-    notice: "Your account is ready. You can now sign in.",
   },
   "/forgot-password": {
     title: "Forgot your password?",
@@ -66,7 +65,7 @@ export function AuthPage({ route }: { route: FormRoute }) {
     setPending(true);
     try {
       await authRequest(form.path, resetting ? { ...fields, token } : fields);
-      if (signingIn) {
+      if (signingIn || registering) {
         navigate("/account", { replace: true });
         return;
       }
