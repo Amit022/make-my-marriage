@@ -1,8 +1,7 @@
 import "dotenv/config";
-import { createApp } from "./app.js";
+import app from "../index.js";
 
 const port = Number(process.env.PORT ?? 3001);
-const app = createApp();
 // The API binds only to loopback, where Vite overwrites X-Forwarded-For.
 app.set("trust proxy", (address: string, hop: number) => hop === 0 && address === "127.0.0.1");
 
