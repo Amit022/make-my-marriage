@@ -3,12 +3,16 @@ import { setTimeout as delay } from "node:timers/promises";
 import { getMongoClient } from "./infrastructure/mongodb/client.js";
 import { appUrl, createMailSender } from "./modules/auth/config.js";
 import { hashToken } from "./modules/auth/credentials.js";
-import { getEmailInvites, inviteSigningKey, inviteToken } from "./modules/guests/email-invites.js";
+import { getEmailInvites, guestInviteMessage, inviteSigningKey, inviteToken, resendSettings } from "./modules/guests/email-invites.js";
 import { getGuests } from "./modules/guests/routes.js";
 import { getWeddingStore } from "./modules/weddings/store.js";
 
 const send = createMailSender();
 const key = inviteSigningKey();
+if (resendSettings()) {
+  console.info("Guest invitations are sent through the Resend API.");
+  process.exit(0);
+}
 if (!send || !key) {
   const message = "Guest invitations need SMTP settings and GUEST_INVITE_SECRET.";
   if (!process.argv.includes("--if-configured")) throw new Error(message);
@@ -60,7 +64,7 @@ while (!stopping) {
 
     try {
       await send(guest.email, "Your wedding invitation",
-        `Hello ${guest.displayName},\n\nYou’re invited to ${wedding.displayName}. Open your personal link to accept the invitation and RSVP when your events are available.\n\n${link.href}\n\nPlease keep this link private.`);
+        guestInviteMessage(guest.displayName, wedding.displayName, link));
     } catch (error) {
       await emailInvites.updateOne(lease, { $set: { status: "failed" } });
       const responseCode = error && typeof error === "object" && "responseCode" in error

@@ -10,7 +10,7 @@ import { createSession, fail, privateRequests, resolvePlanner, setSessionCookie 
 import { authMailSettings } from "../auth/config.js";
 import { createToken, hashPassword, hashToken } from "../auth/credentials.js";
 import { consumeRateLimit, getAuthStore, isDuplicateKey } from "../auth/store.js";
-import { getEmailInvites, inviteSigningKey } from "./email-invites.js";
+import { deliverGuestInvite, getEmailInvites, inviteSigningKey, resendSettings } from "./email-invites.js";
 import { getWeddingStore } from "../weddings/store.js";
 
 interface GuestRecord extends Pick<GuestSummary, "displayName" | "email" | "phone"> {
@@ -95,7 +95,7 @@ function eventSummary(event: WeddingEvent): GuestEvent {
 }
 
 type GuestParams = { weddingId: string; guestId?: string };
-type GuestContext = Awaited<ReturnType<typeof initializeGuests>> & { weddingId: ObjectId; userId: ObjectId; plannerEmail: string };
+type GuestContext = Awaited<ReturnType<typeof initializeGuests>> & { weddingId: ObjectId; weddingName: string; userId: ObjectId; plannerEmail: string };
 
 function adminGuestRoute(handler: (req: Request<GuestParams>, res: Response, context: GuestContext) => Promise<void>): RequestHandler<GuestParams> {
   return async (req, res) => {
@@ -108,11 +108,12 @@ function adminGuestRoute(handler: (req: Request<GuestParams>, res: Response, con
     const membership = await memberships.findOne({ weddingId, userId: user._id, status: "active" });
     if (!membership) return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
     if (membership.role !== "admin") return fail(res, 403, "FORBIDDEN", "Only wedding admins can manage the guest list.");
-    if (!await weddings.findOne({ _id: weddingId }, { projection: { _id: 1 } })) {
+    const wedding = await weddings.findOne({ _id: weddingId }, { projection: { displayName: 1 } });
+    if (!wedding) {
       return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
     }
 
-    await handler(req, res, { ...await getGuests(), weddingId, userId: user._id, plannerEmail: user.emailNormalized });
+    await handler(req, res, { ...await getGuests(), weddingId, weddingName: wedding.displayName, userId: user._id, plannerEmail: user.emailNormalized });
   };
 }
 
@@ -216,7 +217,7 @@ guestRouter.get("/:weddingId/guests", adminGuestRoute(async (req, res, { guests,
     nextCursor: records.length > pageSize ? page[page.length - 1].id : null });
 }));
 
-guestRouter.post("/:weddingId/guests", adminGuestRoute(async (req, res, { guests, events, invitations, weddingId, userId, plannerEmail }) => {
+guestRouter.post("/:weddingId/guests", adminGuestRoute(async (req, res, { guests, events, invitations, weddingId, weddingName, userId, plannerEmail }) => {
   const input = createGuestRequest.safeParse(req.body);
   if (!input.success) return fail(res, 400, "VALIDATION_ERROR", "Check the guest details and try again.");
 
@@ -227,7 +228,9 @@ guestRouter.post("/:weddingId/guests", adminGuestRoute(async (req, res, { guests
     return duplicate();
   }
 
-  if (sendInvite && (!authMailSettings() || !inviteSigningKey())) {
+  const resend = resendSettings();
+  const key = inviteSigningKey();
+  if (sendInvite && ((!resend && !authMailSettings()) || !key)) {
     return fail(res, 503, "DEPENDENCY_UNAVAILABLE", "Invitation email is currently unavailable.");
   }
 
@@ -274,7 +277,17 @@ guestRouter.post("/:weddingId/guests", adminGuestRoute(async (req, res, { guests
     throw error;
   }
 
-  res.status(201).json(summarize(record, ids.map((id) => id.toHexString())));
+  const summary = summarize(record, ids.map((id) => id.toHexString()));
+  if (sendInvite) {
+    summary.inviteStatus = resend && key
+      ? await deliverGuestInvite(resend, key, weddingId, record._id, { email, displayName: record.displayName }, weddingName)
+        .catch(() => {
+          console.error("Could not update guest invitation delivery.");
+          return "queued" as const;
+        })
+      : "queued";
+  }
+  res.status(201).json(summary);
 }));
 
 guestRouter.delete("/:weddingId/guests/:guestId", adminGuestRoute(async (req, res, { guests, invitations, weddingId, userId }) => {
@@ -321,7 +334,7 @@ async function allowInvitationEmail(weddingId: ObjectId, res: Response) {
   return limit.allowed;
 }
 
-guestRouter.post("/:weddingId/guests/:guestId/send-invite", adminGuestRoute(async (req, res, { guests, weddingId, plannerEmail }) => {
+guestRouter.post("/:weddingId/guests/:guestId/send-invite", adminGuestRoute(async (req, res, { guests, weddingId, weddingName, plannerEmail }) => {
   const id = req.params.guestId;
   if (typeof id !== "string" || !ObjectId.isValid(id)) return fail(res, 404, "NOT_FOUND", "Guest not found.");
   const guestId = new ObjectId(id);
@@ -330,29 +343,36 @@ guestRouter.post("/:weddingId/guests/:guestId/send-invite", adminGuestRoute(asyn
   if (!guest.email) return fail(res, 400, "VALIDATION_ERROR", "Add an email address for this guest first.");
   if (guest.email.trim().toLowerCase() === plannerEmail) return fail(res, 400, "VALIDATION_ERROR", selfInviteMessage);
 
-  if (!authMailSettings() || !inviteSigningKey()) {
+  const resend = resendSettings();
+  const key = inviteSigningKey();
+  if ((!resend && !authMailSettings()) || !key) {
     return fail(res, 503, "DEPENDENCY_UNAVAILABLE", "Invitation email is currently unavailable.");
   }
 
   const emailInvites = await getEmailInvites();
   const previous = await emailInvites.findOne({ weddingId, guestId });
-  if (previous?.status === "queued") {
+  if (previous?.status === "queued" && !resend) {
     res.status(202).json({ status: "queued" });
     return;
   }
 
   if (!await allowInvitationEmail(weddingId, res)) return;
 
-  try {
-    await emailInvites.updateOne(
-      { weddingId, guestId, revokedAt: null, status: { $ne: "queued" } },
-      { $set: { status: "queued", availableAt: new Date() }, $setOnInsert: { requiresAccount: true } },
-      { upsert: true },
-    );
-  } catch (error) {
-    if (!isDuplicateKey(error)) throw error;
+  if (previous?.status !== "queued") {
+    try {
+      await emailInvites.updateOne(
+        { weddingId, guestId, revokedAt: null, status: previous?.status ?? { $ne: "queued" } },
+        { $set: { status: "queued", availableAt: new Date() }, $setOnInsert: { requiresAccount: true } },
+        { upsert: !previous },
+      );
+    } catch (error) {
+      if (!isDuplicateKey(error)) throw error;
+    }
   }
-  res.status(202).json({ status: "queued" });
+  const status = resend
+    ? await deliverGuestInvite(resend, key, weddingId, guestId, { email: guest.email, displayName: guest.displayName }, weddingName)
+    : "queued";
+  res.status(status === "queued" ? 202 : 200).json({ status });
 }));
 
 export const guestRsvpRouter = Router();

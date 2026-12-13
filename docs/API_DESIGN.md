@@ -266,7 +266,7 @@ Admin/organizer. Remove invitation; retain RSVP/audit behavior according to rete
 
 ### `POST /weddings/:weddingId/guests/:guestId/send-invite`
 
-Wedding admin. Queues email for a guest with an email address. An event assignment is optional. Returns `202 { "status": "queued" }`. Guest list rows include delivery status and their per-event replies. Saving the guest and queuing email are separate operations so queue failures can be retried on the same guest.
+Wedding admin. Sends or queues email for an existing guest with an email address. An event assignment is optional. Returns `200` with status `sent` or `failed` after a direct delivery attempt, or `202` with status `queued`. The create response also includes `inviteStatus` when email was requested. Guest list rows include delivery status and per-event replies. Retry queued or failed delivery on the same guest row.
 
 ### Email invitation acceptance and RSVP
 

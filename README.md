@@ -24,7 +24,9 @@ Open **Start planning** to create a couple account and begin onboarding. Fill in
 
 ### Guest invitation email
 
-Configure SMTP and set `GUEST_INVITE_SECRET` to a random 32-byte secret encoded in hex. Use the same value on the API and worker. `npm run dev` starts the invitation worker when configured and reloads the API and worker when `.env` changes. For a deployed app, run `npm run guests:invite-worker` as a separate persistent process with the same database and `APP_BASE_URL` as the API. The worker sends personal RSVP links that expire after 90 days. Use a local SMTP test mailbox while developing. Use **Save & send invite** with a test email address. Events are optional. The link shows assigned events when they become available. Resend’s `onboarding@resend.dev` sender can send real test messages only to the email on the Resend account. For other recipients, verify a sending domain in Resend and set `AUTH_EMAIL_FROM` to an address on that domain.
+On Vercel, configure `RESEND_API_KEY`, `AUTH_EMAIL_FROM`, and `GUEST_INVITE_SECRET` (a random 32-byte secret encoded in hex). Existing Vercel configurations using `SMTP_HOST=smtp.resend.com` and `SMTP_USER=resend` can also use the Resend API key already stored in `SMTP_PASSWORD`. **Save & send invite** saves the guest and submits the invitation to Resend. Use **Retry invite** on an existing row for a failed or previously queued invitation. Personal RSVP links expire after 90 days. Events are optional. Resend’s `onboarding@resend.dev` sender can send real test messages only to the email on the Resend account. For other recipients, verify a sending domain and set `AUTH_EMAIL_FROM` to an address on that domain.
+
+For local SMTP testing, configure SMTP and the invitation secret. `npm run dev` starts the invitation worker and reloads it when `.env` changes. Deployments using a different SMTP relay can run `npm run guests:invite-worker` with the same database, `APP_BASE_URL`, and invitation secret as the API.
 
 ## Scripts
 

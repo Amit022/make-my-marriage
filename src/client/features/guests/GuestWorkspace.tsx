@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  createGuestRequest, type GuestEvent, type GuestList, type GuestOptions, type GuestResponseStatus, type GuestSummary,
+  createGuestRequest, type GuestEvent, type GuestList, type GuestOptions, type GuestResponseStatus, type GuestSummary, type InviteDeliveryStatus,
 } from "../../../shared/contracts/guest.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { Icon } from "../../components/Icon.js";
@@ -51,6 +51,26 @@ export function GuestWorkspace({ weddingId, page }: { weddingId: string; page: G
     setOptionsAttempt((count) => count + 1);
   }, []);
 
+  function showInviteResult(status: InviteDeliveryStatus | undefined, guest?: GuestSummary) {
+    const saved = guest ? "Guest saved. " : "";
+    showToast({
+      tone: status === "failed" ? "error" : "success",
+      message: saved + (status === "sent" ? "Invitation sent."
+        : status === "failed" ? "Couldn’t send the invitation." : "Invitation queued for email delivery."),
+      retry: status === "failed" && guest ? () => void retryInvite(guest) : undefined,
+    });
+  }
+
+  async function retryInvite(guest: GuestSummary) {
+    try {
+      const { status } = await apiRequest<{ status: InviteDeliveryStatus }>(`${guestPath}/${guest.id}/send-invite`, {});
+      setListRevision((count) => count + 1);
+      showInviteResult(status);
+    } catch (error) {
+      showToast({ tone: "error", message: authErrorMessage(error) });
+    }
+  }
+
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -85,20 +105,21 @@ export function GuestWorkspace({ weddingId, page }: { weddingId: string; page: G
         </div>
         <Link className="button button-primary guest-add" to={`${guestPath}/new`}><Icon name="add" /> Add guest</Link>
       </header>
-      <GuestDirectory guestPath={guestPath} options={options} optionsFailed={optionsFailed} retryOptions={retryOptions} revision={listRevision} onRemoved={(guest) => {
+      <GuestDirectory guestPath={guestPath} options={options} optionsFailed={optionsFailed} retryOptions={retryOptions} revision={listRevision} onRetryInvite={retryInvite} onRemoved={(guest) => {
         setListRevision((count) => count + 1);
         showToast({ tone: "success", message: `${guest.displayName} was removed.` });
       }} />
-      {page === "new" && <AddGuest guestPath={guestPath} options={options} onSaved={() => {
+      {page === "new" && <AddGuest guestPath={guestPath} options={options} onSaved={(guest) => {
         setListRevision((count) => count + 1);
-        showToast({ tone: "success", message: "Guest saved. Invitation queued for email delivery." });
+        showInviteResult(guest.inviteStatus, guest);
       }} />}
     </section>
   );
 }
 
-function GuestDirectory({ guestPath, options, optionsFailed, retryOptions, revision, onRemoved }: {
+function GuestDirectory({ guestPath, options, optionsFailed, retryOptions, revision, onRemoved, onRetryInvite }: {
   guestPath: string; options?: GuestOptions; optionsFailed: boolean; retryOptions: () => void; revision: number; onRemoved: (guest: GuestSummary) => void;
+  onRetryInvite: (guest: GuestSummary) => Promise<void>;
 }) {
   const [view, setView] = useState<GuestView>("all");
   const [preview, setPreview] = useState<Preview>("live");
@@ -187,7 +208,7 @@ function GuestDirectory({ guestPath, options, optionsFailed, retryOptions, revis
           </div>
         )}
         {loading && !result && <p role="status">Loading guests…</p>}
-        {result && <GuestTable result={result} events={lists?.events ?? []} byEvent={view === "event"} guestPath={guestPath} onRemove={setGuestToRemove} />}
+        {result && <GuestTable result={result} events={lists?.events ?? []} byEvent={view === "event"} guestPath={guestPath} onRemove={setGuestToRemove} onRetryInvite={isPreview ? undefined : onRetryInvite} />}
         {loadMore && <button className="button button-secondary guest-load-more" type="button" disabled={loading} onClick={loadMore}>
           {loading ? "Loading…" : "Load more guests"}
         </button>}
@@ -344,9 +365,11 @@ function EventFilters({ event, options, counts, status, onEvent, onStatus }: {
   );
 }
 
-function GuestTable({ result, events, byEvent, guestPath, onRemove }: {
+function GuestTable({ result, events, byEvent, guestPath, onRemove, onRetryInvite }: {
   result: GuestList; events: GuestEvent[]; byEvent: boolean; guestPath: string; onRemove: (guest: GuestSummary) => void;
+  onRetryInvite?: (guest: GuestSummary) => Promise<void>;
 }) {
+  const [retrying, setRetrying] = useState<string>();
   if (!result.guests.length) {
     const hasRecords = result.total > 0;
     return <div className="guest-card guest-empty">
@@ -389,6 +412,13 @@ function GuestTable({ result, events, byEvent, guestPath, onRemove }: {
                 </div></td>
               </>}
               <td className="guest-row-action">
+                {onRetryInvite && (guest.inviteStatus === "failed" || guest.inviteStatus === "queued") && (
+                  <button type="button" className="guest-remove-button" disabled={retrying !== undefined}
+                    aria-label={`Retry invitation for ${guest.displayName}`} onClick={async () => {
+                      setRetrying(guest.id);
+                      try { await onRetryInvite(guest); } finally { setRetrying(undefined); }
+                    }}>{retrying === guest.id ? "Sending…" : "Retry invite"}</button>
+                )}
                 <button type="button" className="guest-remove-button" aria-label={`Remove ${guest.displayName}`}
                   onClick={() => onRemove(guest)}><Icon name="person_remove" /> Remove</button>
               </td>
@@ -453,7 +483,7 @@ function RemoveGuestDialog({ guest, guestPath, onCancel, onRemoved }: {
   );
 }
 
-function AddGuest({ guestPath, options, onSaved }: { guestPath: string; options?: GuestOptions; onSaved: () => void }) {
+function AddGuest({ guestPath, options, onSaved }: { guestPath: string; options?: GuestOptions; onSaved: (guest: GuestSummary) => void }) {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -492,9 +522,9 @@ function AddGuest({ guestPath, options, onSaved }: { guestPath: string; options?
     setSaving(true);
     setError("");
     try {
-      await apiRequest<GuestSummary>(guestPath, input.data, controller.signal);
+      const guest = await apiRequest<GuestSummary>(guestPath, input.data, controller.signal);
       if (!controller.signal.aborted) {
-        onSaved();
+        onSaved(guest);
         close();
       }
     } catch (error) {
