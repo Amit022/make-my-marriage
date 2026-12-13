@@ -62,6 +62,13 @@ export const guestReplyRequest = rsvpLinkRequest.extend({
   response: z.enum(["attending", "not_attending"]),
 }).strict();
 
+export interface GuestInvitationDetails {
+  brideName: string;
+  groomName: string;
+  weddingDate: string;
+  primaryLocation: string;
+}
+
 export interface GuestRsvpPage {
   weddingName: string;
   guestName: string;
@@ -71,9 +78,13 @@ export interface GuestRsvpPage {
 export const guestSignupRequest = rsvpLinkRequest.extend({ password: z.string().min(1) }).strict();
 export const guestInviteDecisionRequest = rsvpLinkRequest.extend({ decision: z.enum(guestInviteDecisions) }).strict();
 
-export type GuestInviteView = (GuestRsvpPage & { canChangeInvitationResponse?: boolean }) | {
+export type GuestInviteView = (GuestRsvpPage & {
+  canChangeInvitationResponse?: boolean;
+  invitation?: GuestInvitationDetails;
+}) | {
   next: "sign-in" | "sign-up" | "accept";
   decision?: GuestInviteDecision;
   email: string;
   guestName: string;
+  invitation?: GuestInvitationDetails;
 };

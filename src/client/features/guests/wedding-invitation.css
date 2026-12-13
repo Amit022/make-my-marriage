@@ -1,0 +1,237 @@
+.invitation-page {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100svh;
+  background: #f8f6f0;
+  color: var(--ink);
+}
+
+.invitation-header {
+  display: grid;
+  min-height: clamp(60px, 6vw, 78px);
+  place-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid #e2d9ce;
+}
+
+.invitation-header a {
+  color: var(--primary);
+  font: 700 22px/1.25 var(--font-heading);
+}
+
+.invitation-main {
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  gap: 24px;
+  padding: clamp(28px, 5vw, 76px) clamp(16px, 4vw, 40px);
+}
+
+.invitation-card {
+  position: relative;
+  width: min(100%, 680px);
+  padding: clamp(42px, 5vw, 64px) clamp(26px, 6vw, 80px);
+  border: 1px solid #dfd2c3;
+  border-radius: 24px;
+  background: var(--white);
+  box-shadow: 0 2px 3px rgb(31 27 24 / 5%);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.invitation-card::before {
+  position: absolute;
+  inset: 12px;
+  border: 1px solid #dfd2c3;
+  border-radius: 17px;
+  content: "";
+  pointer-events: none;
+}
+
+.invitation-ornament {
+  position: relative;
+  width: 58px;
+  height: 24px;
+  margin: 0 auto 30px;
+  color: #aa7480;
+}
+
+.invitation-ornament::before,
+.invitation-ornament::after {
+  position: absolute;
+  bottom: 3px;
+  width: 50%;
+  height: 15px;
+  border-bottom: 1px solid currentColor;
+  content: "";
+}
+
+.invitation-ornament::before {
+  left: 0;
+  border-radius: 0 0 95% 0;
+  transform: skewY(-25deg);
+}
+
+.invitation-ornament::after {
+  right: 0;
+  border-radius: 0 0 0 95%;
+  transform: skewY(25deg);
+}
+
+.invitation-ornament span {
+  position: absolute;
+  top: 1px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.invitation-eyebrow {
+  margin: 0 0 13px;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.invitation-card h1 {
+  margin: 0;
+  font: 700 clamp(34px, 4.6vw, 48px)/1.13 var(--font-heading);
+}
+
+.invitation-card h1 span {
+  font-style: italic;
+}
+
+.invitation-card h1:focus {
+  outline: none;
+}
+
+.invitation-meta {
+  margin: 17px 0 0;
+  color: var(--ink-muted);
+  font-size: clamp(14px, 1.8vw, 18px);
+}
+
+.invitation-rule {
+  width: 96px;
+  margin: clamp(24px, 4vw, 36px) auto;
+  border: 0;
+  border-top: 1px solid #dfd2c3;
+}
+
+.invitation-greeting {
+  max-width: 440px;
+  margin: 0 auto;
+  font-size: clamp(15px, 1.8vw, 18px);
+  line-height: 1.65;
+}
+
+.invitation-response {
+  margin-top: clamp(32px, 4.6vw, 44px);
+}
+
+.invitation-response h2 {
+  margin: 0 0 18px;
+  font: 700 clamp(20px, 2.4vw, 23px)/1.25 var(--font-heading);
+}
+
+.invitation-choices {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.invitation-response .button {
+  min-height: 48px;
+  border-radius: 999px;
+}
+
+.invitation-choices .button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--white);
+}
+
+.invitation-response-note {
+  margin: 16px 0 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.invitation-confirmation {
+  margin: 0 0 16px;
+}
+
+.invitation-confirmation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.invitation-event-details {
+  width: min(100%, 680px);
+  padding: 24px;
+  border: 1px solid #dfd2c3;
+  border-radius: 20px;
+  background: var(--white);
+}
+
+.invitation-event-details h2 {
+  margin: 0 0 12px;
+}
+
+.invitation-placeholder {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+
+.invitation-placeholder .invitation-rule {
+  margin: 8px auto;
+}
+
+.invitation-placeholder .invitation-choices {
+  margin-top: 30px;
+}
+
+@media (max-height: 820px) and (min-width: 641px) {
+  .invitation-main {
+    padding-block: 28px;
+  }
+
+  .invitation-card {
+    padding-block: 44px;
+  }
+
+  .invitation-ornament {
+    margin-bottom: 22px;
+  }
+
+  .invitation-rule {
+    margin-block: 26px;
+  }
+
+  .invitation-response {
+    margin-top: 32px;
+  }
+}
+
+@media (max-width: 440px) {
+  .invitation-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .invitation-card::before {
+    inset: 8px;
+  }
+
+  .invitation-confirmation-actions > .button {
+    width: 100%;
+  }
+}

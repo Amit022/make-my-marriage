@@ -1,16 +1,22 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { guestInviteDecisions, rsvpLinkRequest, type GuestInviteDecision, type GuestInviteView, type GuestRsvpPage, type GuestResponseStatus } from "../../../shared/contracts/guest.js";
 import { apiRequest, authErrorMessage, authRequest } from "../auth/auth-api.js";
 import { RoleBadge } from "../../components/RoleBadge.js";
 import { FormSkeleton, LoadingAction } from "../../components/LoadingSkeleton.js";
 import { AuthLayout } from "../auth/AuthLayout.js";
+import { WeddingInvitation, WeddingInvitationSkeleton } from "./WeddingInvitation.js";
 import "./guests.css";
 
 const labels: Record<GuestResponseStatus, string> = {
   no_response: "Awaiting reply", attending: "Attending", not_attending: "Declined", maybe: "Tentative",
 };
 const decisionLabels: Record<GuestInviteDecision, string> = { accepted: "Accept", maybe: "Maybe", rejected: "Reject" };
+const responseConfirmations: Record<GuestInviteDecision, string> = {
+  accepted: "You’ve accepted",
+  maybe: "You replied Maybe",
+  rejected: "You’ve declined",
+};
 
 export function GuestRsvp() {
   const { hash, pathname } = useLocation();
@@ -24,9 +30,16 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [editingResponse, setEditingResponse] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const detailsHeading = useRef<HTMLHeadingElement>(null);
   const valid = rsvpLinkRequest.safeParse({ token }).success;
   const next = view && "next" in view ? view : undefined;
   const page = view && "events" in view ? view : undefined;
+
+  useEffect(() => {
+    if (showDetails) detailsHeading.current?.focus();
+  }, [showDetails]);
 
   function reload() {
     setError("");
@@ -51,6 +64,8 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
     setError("");
     try {
       await action();
+      setEditingResponse(false);
+      setShowDetails(false);
       reload();
       navigate(`/rsvp#${token}`, { replace: true });
     } catch (error) {
@@ -69,9 +84,9 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
       : apiRequest<void>("/guest/rsvp/register", { token, password }));
   }
 
-  function invitationChoices(current?: GuestInviteDecision) {
+  function invitationChoices(current?: GuestInviteDecision, className = "guest-rsvp-actions") {
     return (
-      <div className="guest-rsvp-actions" role="group" aria-label="Invitation response" aria-busy={saving}>
+      <div className={className} role="group" aria-label="Invitation response" aria-busy={saving}>
         {guestInviteDecisions.map((decision) => (
           <button key={decision} type="button" disabled={saving} aria-pressed={current === decision}
             className={`button ${decision === "accepted" ? "button-primary" : "button-secondary"}`}
@@ -88,6 +103,44 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
   }
   if ((page || next?.next === "accept") && pathname !== "/rsvp") {
     return <Navigate to={`/rsvp#${token}`} replace />;
+  }
+  if (pathname === "/rsvp" && valid && !view && !error) return <WeddingInvitationSkeleton />;
+
+  const invitation = next?.next === "accept" ? next.invitation : page?.invitation;
+  if (invitation && view) {
+    const decision = page ? "accepted" : next?.decision;
+    const choosing = !decision || editingResponse;
+    const details = page && showDetails && (
+      <section className="invitation-event-details" aria-labelledby="invitation-details-heading">
+        <h2 id="invitation-details-heading" ref={detailsHeading} tabIndex={-1}>Wedding details</h2>
+        {page.events.length ? page.events.map((event) => <EventReply key={event.id} event={event} token={token} />)
+          : <p>Your event details will appear here once they’re available.</p>}
+      </section>
+    );
+    return (
+      <WeddingInvitation invitation={invitation} guestName={view.guestName} details={details}>
+        <h2 id="invitation-response-heading">
+          {choosing ? "Will you be joining us?" : responseConfirmations[decision]}
+        </h2>
+        {error && <p role="alert" className="auth-error">{error}</p>}
+        {choosing ? invitationChoices(decision, "invitation-choices") : (
+          <>
+            {decision === "rejected" && <p className="invitation-confirmation">Thank you for letting us know.</p>}
+            <div className="invitation-confirmation-actions">
+              {page && <button className="button button-primary" type="button" aria-expanded={showDetails}
+                onClick={() => setShowDetails((open) => !open)}>
+                {showDetails ? "Hide wedding details" : "View wedding details"}
+              </button>}
+              <button className="button button-secondary" type="button" onClick={() => {
+                setShowDetails(false);
+                setEditingResponse(true);
+              }}>Change response</button>
+            </div>
+          </>
+        )}
+        <p className="invitation-response-note">You can change your response using this invitation link.</p>
+      </WeddingInvitation>
+    );
   }
 
   const title = next?.next === "sign-in" ? "Sign in to respond to your invitation"

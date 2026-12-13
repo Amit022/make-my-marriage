@@ -272,6 +272,8 @@ Wedding admin. Sends or queues email for an existing guest with an email address
 
 Guest list rows include `inviteDecision` when the invited account has responded. Older acceptances continue to appear through `inviteAccepted`. These fields are distinct from per-event RSVP responses.
 
+After authentication with the invited email, the account-based invitation response includes an `invitation` projection with the couple’s names, wedding date, and location. Event details are available only after acceptance. The unauthenticated sign-up and sign-in responses do not include the wedding projection.
+
 `POST /guest/rsvp/read` accepts `{ "token": "..." }` and directs newly issued links to signup or sign-in for the invited email. `POST /guest/rsvp/register` accepts the invitation token and a password to create a guest account. `POST /guest/rsvp/respond` accepts `{ "token": "...", "decision": "accepted" }` from the matching signed-in account. The choices are `accepted`, `maybe`, and `rejected`. Guests can reopen the link and change their response. The existing `POST /guest/rsvp/accept` also records acceptance. Accepted invitations return the guest name, wedding title, and assigned event details. Pre-existing links retain account-free access until expiry. `POST /guest/rsvp/reply` takes a token, event ID, and either `attending` or `not_attending`. Event replies require an accepted invitation for account-based links and affect only that guest’s active event invitation.
 
 ### `POST /weddings/:weddingId/guests/:guestId/rsvp-links`

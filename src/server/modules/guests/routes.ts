@@ -478,6 +478,15 @@ guestRsvpRouter.post("/read", async (req, res) => {
   if (!access) return;
 
   const { guest, grant } = access;
+  const { weddings } = await getWeddingStore();
+  const wedding = await weddings.findOne({ _id: grant.weddingId }, {
+    projection: { displayName: 1, brideName: 1, groomName: 1, weddingDate: 1, primaryLocation: 1 },
+  });
+  if (!wedding) return fail(res, 404, "NOT_FOUND", "This wedding invitation is unavailable.");
+  const invitation = {
+    brideName: wedding.brideName, groomName: wedding.groomName,
+    weddingDate: wedding.weddingDate, primaryLocation: wedding.primaryLocation,
+  };
   if (grant.requiresAccount) {
     if (!guest.email) return fail(res, 404, "NOT_FOUND", "This invitation is unavailable.");
     const user = await resolvePlanner(req);
@@ -489,24 +498,23 @@ guestRsvpRouter.post("/read", async (req, res) => {
       return;
     }
     if (!grant.acceptedBy?.equals(user._id) || (grant.decision && grant.decision !== "accepted")) {
-      res.json({ next: "accept", email, guestName: guest.displayName, decision: grant.decision });
+      res.json({ next: "accept", email, guestName: guest.displayName, decision: grant.decision, invitation });
       return;
     }
   }
 
-  const { weddings } = await getWeddingStore();
   const { events, invitations } = await getGuests();
-  const [wedding, assigned] = await Promise.all([
-    weddings.findOne({ _id: grant.weddingId }, { projection: { displayName: 1 } }),
-    invitations.find({ weddingId: grant.weddingId, guestId: grant.guestId, archivedAt: null, invitationStatus: "invited" }).toArray(),
-  ]);
-  if (!wedding) return fail(res, 404, "NOT_FOUND", "This wedding invitation is unavailable.");
+  const assigned = await invitations.find({
+    weddingId: grant.weddingId, guestId: grant.guestId, archivedAt: null, invitationStatus: "invited",
+  }).toArray();
   const byEvent = new Map(assigned.map(({ eventId, response }) => [eventId.toHexString(), response]));
   const invitedEvents = await events.find({
     weddingId: grant.weddingId, _id: { $in: assigned.map(({ eventId }) => eventId) }, deletedAt: null,
   }).sort({ startsAt: 1 }).toArray();
   res.json({ weddingName: wedding.displayName, guestName: guest.displayName,
-    canChangeInvitationResponse: Boolean(grant.requiresAccount), events: invitedEvents.map((event) => ({
+    canChangeInvitationResponse: Boolean(grant.requiresAccount),
+    ...(grant.requiresAccount ? { invitation } : {}),
+    events: invitedEvents.map((event) => ({
     ...eventSummary(event), response: byEvent.get(event._id.toHexString()) ?? "no_response",
   })) });
 });
