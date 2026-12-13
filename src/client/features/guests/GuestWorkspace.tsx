@@ -19,6 +19,9 @@ const responseLabels: Record<GuestResponseStatus, string> = {
 const responseIcons: Record<GuestResponseStatus, string> = {
   no_response: "schedule", attending: "check_circle", not_attending: "cancel", maybe: "help",
 };
+const invitationLabels = {
+  accepted: "Accepted", sent: "Sent", queued: "Queued", failed: "Send failed", none: "Not invited",
+};
 const previewOptions: GuestOptions = {
   events: previewEvents,
   groups: [...new Set(previewGuests.flatMap((guest) => guest.groupName ?? []))],
@@ -386,44 +389,48 @@ function GuestTable({ result, events, byEvent, guestPath, onRemove, onRetryInvit
         <thead><tr>
           <th scope="col">Guest</th>
           {byEvent ? <><th scope="col">Group or household</th><th scope="col">RSVP status</th></> : (
-            <><th scope="col">Family side / group</th><th scope="col">Household</th><th scope="col">Invited events</th></>
+            <><th scope="col">Family side / group</th><th scope="col">Household</th><th scope="col">Invited events</th><th scope="col">Invitation status</th></>
           )}
           <th scope="col" className="guest-row-action">Actions</th>
         </tr></thead>
         <tbody>
-          {result.guests.map((guest) => (
-            <tr key={guest.id}>
-              <th scope="row" aria-labelledby={`guest-name-${guest.id}`}>
-                <span id={`guest-name-${guest.id}`}>{guest.displayName}</span>
-                {!byEvent && (guest.email || guest.phone) && <span className="guest-contact">{[guest.email, guest.phone].filter(Boolean).join(" · ")}</span>}
-              </th>
-              {byEvent ? <>
-                <td>{[guest.groupName, guest.householdName].filter(Boolean).join(" · ") || "—"}</td>
-                <td>{guest.response && <span className="guest-chip" data-status={guest.response}>
-                  <Icon name={responseIcons[guest.response]} /> {responseLabels[guest.response]}
-                </span>}</td>
-              </> : <>
-                <td>{guest.groupName ?? "—"}</td>
-                <td>{guest.householdName ?? "—"}</td>
-                <td><div className="guest-chip-list">
-                  {guest.eventIds.length > 0 ? events.filter((event) => guest.eventIds.includes(event.id)).map((event) => (
-                    <span className="guest-chip" key={event.id}>{event.name}</span>
-                  )) : "—"}
-                </div></td>
-              </>}
-              <td className="guest-row-action">
-                {onRetryInvite && (guest.inviteStatus === "failed" || guest.inviteStatus === "queued") && (
-                  <button type="button" className="guest-remove-button" disabled={retrying !== undefined}
-                    aria-label={`Retry invitation for ${guest.displayName}`} onClick={async () => {
-                      setRetrying(guest.id);
-                      try { await onRetryInvite(guest); } finally { setRetrying(undefined); }
-                    }}>{retrying === guest.id ? "Sending…" : "Retry invite"}</button>
-                )}
-                <button type="button" className="guest-remove-button" aria-label={`Remove ${guest.displayName}`}
-                  onClick={() => onRemove(guest)}><Icon name="person_remove" /> Remove</button>
-              </td>
-            </tr>
-          ))}
+          {result.guests.map((guest) => {
+            const invitationStatus = guest.inviteAccepted ? "accepted" : guest.inviteStatus ?? "none";
+            return (
+              <tr key={guest.id}>
+                <th scope="row" aria-labelledby={`guest-name-${guest.id}`}>
+                  <span id={`guest-name-${guest.id}`}>{guest.displayName}</span>
+                  {!byEvent && (guest.email || guest.phone) && <span className="guest-contact">{[guest.email, guest.phone].filter(Boolean).join(" · ")}</span>}
+                </th>
+                {byEvent ? <>
+                  <td>{[guest.groupName, guest.householdName].filter(Boolean).join(" · ") || "—"}</td>
+                  <td>{guest.response && <span className="guest-chip" data-status={guest.response}>
+                    <Icon name={responseIcons[guest.response]} /> {responseLabels[guest.response]}
+                  </span>}</td>
+                </> : <>
+                  <td>{guest.groupName ?? "—"}</td>
+                  <td>{guest.householdName ?? "—"}</td>
+                  <td><div className="guest-chip-list">
+                    {guest.eventIds.length > 0 ? events.filter((event) => guest.eventIds.includes(event.id)).map((event) => (
+                      <span className="guest-chip" key={event.id}>{event.name}</span>
+                    )) : "—"}
+                  </div></td>
+                  <td><span className="guest-chip" data-status={invitationStatus}>{invitationLabels[invitationStatus]}</span></td>
+                </>}
+                <td className="guest-row-action">
+                  {onRetryInvite && (guest.inviteStatus === "failed" || guest.inviteStatus === "queued") && (
+                    <button type="button" className="guest-remove-button" disabled={retrying !== undefined}
+                      aria-label={`Retry invitation for ${guest.displayName}`} onClick={async () => {
+                        setRetrying(guest.id);
+                        try { await onRetryInvite(guest); } finally { setRetrying(undefined); }
+                      }}>{retrying === guest.id ? "Sending…" : "Retry invite"}</button>
+                  )}
+                  <button type="button" className="guest-remove-button" aria-label={`Remove ${guest.displayName}`}
+                    onClick={() => onRemove(guest)}><Icon name="person_remove" /> Remove</button>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

@@ -34,6 +34,7 @@ export interface GuestSummary {
   eventIds: string[];
   response?: GuestResponseStatus;
   inviteStatus?: InviteDeliveryStatus;
+  inviteAccepted?: boolean;
   replies?: { eventId: string; response: GuestResponseStatus }[];
 }
 

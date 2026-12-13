@@ -270,6 +270,8 @@ Wedding admin. Sends or queues email for an existing guest with an email address
 
 ### Email invitation acceptance and RSVP
 
+Guest list rows include `inviteAccepted` when a matching account has accepted an active email invitation. This is distinct from per-event RSVP responses.
+
 `POST /guest/rsvp/read` accepts `{ "token": "..." }` and directs newly issued links to signup or sign-in for the invited email. `POST /guest/rsvp/register` accepts the invitation token and a password to create a guest account. `POST /guest/rsvp/accept` associates the invitation with the matching signed-in account. Accepted invitations return the guest name, wedding title, and assigned event details. Pre-existing links retain account-free access until expiry. `POST /guest/rsvp/reply` accepts `{ "token": "...", "eventId": "...", "response": "attending" }`. The allowed choices are `attending` and `not_attending`. Both endpoints require a valid email invitation link and only operate on that guest's active invitations.
 
 ### `POST /weddings/:weddingId/guests/:guestId/rsvp-links`

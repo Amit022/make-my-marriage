@@ -202,15 +202,16 @@ guestRouter.get("/:weddingId/guests", adminGuestRoute(async (req, res, { guests,
     replies.set(key, entries);
   }
   const deliveries = pageRecords.length ? await (await getEmailInvites()).find({
-    weddingId, guestId: { $in: pageRecords.map((guest) => guest._id) },
-  }, { projection: { guestId: 1, status: 1 } }).toArray() : [];
-  const deliveryByGuest = new Map(deliveries.map(({ guestId, status }) => [guestId.toHexString(), status]));
+    weddingId, guestId: { $in: pageRecords.map((guest) => guest._id) }, revokedAt: null,
+  }, { projection: { guestId: 1, status: 1, acceptedBy: 1 } }).toArray() : [];
+  const deliveryByGuest = new Map(deliveries.map((delivery) => [delivery.guestId.toHexString(), delivery]));
   const page = pageRecords.map((guest) => {
     const id = guest._id.toHexString();
     const eventReplies = replies.get(id) ?? [];
+    const delivery = deliveryByGuest.get(id);
     return {
       ...summarize(guest, eventReplies.map((reply) => reply.eventId), responses.get(id)),
-      replies: eventReplies, inviteStatus: deliveryByGuest.get(id),
+      replies: eventReplies, inviteStatus: delivery?.status, inviteAccepted: Boolean(delivery?.acceptedBy),
     };
   });
   res.json({ guests: page, total, rsvpCounts,

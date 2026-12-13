@@ -384,12 +384,14 @@
   font-size: 12px;
 }
 
+.guest-chip[data-status="accepted"],
 .guest-chip[data-status="attending"],
 .guest-event-counts [data-status="attending"] {
   background: var(--positive-soft);
   color: var(--positive-ink);
 }
 
+.guest-chip[data-status="failed"],
 .guest-chip[data-status="not_attending"],
 .guest-event-counts [data-status="not_attending"] {
   background: #f7e3e3;
