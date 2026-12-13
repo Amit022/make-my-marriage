@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import express, { type ErrorRequestHandler, type Express } from "express";
+import { MongoServerError } from "mongodb";
 import { authRouter } from "./modules/auth/routes.js";
 import { guestRsvpRouter } from "./modules/guests/routes.js";
 import { healthRouter } from "./modules/health/routes.js";
@@ -48,7 +49,11 @@ export function configureApp(app: Express) {
     }
 
     // Avoid returning exception details, which may contain request or provider data.
-    console.error("Unhandled API error", error instanceof Error ? error.name : "unknown");
+    console.error(
+      "Unhandled API error",
+      error instanceof Error ? error.name : "unknown",
+      error instanceof MongoServerError && typeof error.code === "number" ? error.code : "",
+    );
     res.status(500).json({
       error: {
         code: "INTERNAL_ERROR",
