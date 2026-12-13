@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "../../components/Icon.js";
+import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import { AuthLayout } from "./AuthLayout.js";
 import { authErrorMessage, authRequest } from "./auth-api.js";
 
@@ -124,8 +125,8 @@ export function AuthPage({ route }: { route: FormRoute }) {
             </div>
           )}
           {error && <p className="auth-error" role="alert">{error}</p>}
-          <button className="button button-primary" type="submit" disabled={pending}>
-            {pending ? "Please wait…" : form.action}
+          <button className="button button-primary" type="submit" disabled={pending} aria-busy={pending}>
+            <LoadingAction pending={pending}>{form.action}</LoadingAction>
           </button>
         </form>
       )}

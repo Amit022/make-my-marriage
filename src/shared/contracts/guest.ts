@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const guestResponseStatuses = ["no_response", "attending", "not_attending", "maybe"] as const;
 export type GuestResponseStatus = typeof guestResponseStatuses[number];
+export const guestInviteDecisions = ["accepted", "maybe", "rejected"] as const;
+export type GuestInviteDecision = typeof guestInviteDecisions[number];
 
 export const createGuestRequest = z.object({
   displayName: z.string().trim().min(1).max(120),
@@ -35,6 +37,7 @@ export interface GuestSummary {
   response?: GuestResponseStatus;
   inviteStatus?: InviteDeliveryStatus;
   inviteAccepted?: boolean;
+  inviteDecision?: GuestInviteDecision;
   replies?: { eventId: string; response: GuestResponseStatus }[];
 }
 
@@ -66,9 +69,11 @@ export interface GuestRsvpPage {
 }
 
 export const guestSignupRequest = rsvpLinkRequest.extend({ password: z.string().min(1) }).strict();
+export const guestInviteDecisionRequest = rsvpLinkRequest.extend({ decision: z.enum(guestInviteDecisions) }).strict();
 
-export type GuestInviteView = GuestRsvpPage | {
+export type GuestInviteView = (GuestRsvpPage & { canChangeInvitationResponse?: boolean }) | {
   next: "sign-in" | "sign-up" | "accept";
+  decision?: GuestInviteDecision;
   email: string;
   guestName: string;
 };

@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { ObjectId } from "mongodb";
-import type { InviteDeliveryStatus } from "../../../shared/contracts/guest.js";
+import type { GuestInviteDecision, InviteDeliveryStatus } from "../../../shared/contracts/guest.js";
 import { getDatabase } from "../../infrastructure/mongodb/client.js";
 import { appUrl } from "../auth/config.js";
 import { hashToken } from "../auth/credentials.js";
@@ -17,6 +17,8 @@ interface EmailInvite {
   requiresAccount?: boolean;
   acceptedBy?: ObjectId;
   acceptedAt?: Date;
+  decision?: GuestInviteDecision;
+  decisionAt?: Date;
   revokedAt?: Date | null;
 }
 

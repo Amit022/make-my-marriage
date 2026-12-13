@@ -461,7 +461,7 @@ Indexes: unique `{ weddingId: 1 }`; unique `{ slug: 1 }` if used. Keep guest-fac
 
 ### 4.18 `guestAccessGrants` and `guestSessions`
 
-Email RSVP invitations use `guestEmailInvites`, unique per wedding and guest. Each record stores delivery status, worker availability time, token hash, and expiry. New grants require the matching account and record acceptance. The worker derives the link token with a server-held secret. RSVP updates are written to the matching `eventInvitations` record.
+Email RSVP invitations use `guestEmailInvites`, unique per wedding and guest. Each record stores delivery status, worker availability time, token hash, and expiry. New grants require the matching account and store the latest invitation decision and its timestamp. Older records with an acceptance and no decision are treated as accepted. The server derives the link token with a server-held secret. RSVP updates are written to the matching `eventInvitations` record.
 
 The shared grant and session model below is proposed for additional guest-link workflows.
 

@@ -1,0 +1,63 @@
+.loading-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skeleton-block {
+  display: block;
+  max-width: 100%;
+  flex-shrink: 0;
+  border-radius: 7px;
+  background: #eee6de;
+  background-image: linear-gradient(105deg, #eee6de 30%, #fbf8f3 50%, #eee6de 70%);
+  background-size: 220% 100%;
+  animation: skeleton-sweep 1.65s ease-in-out infinite;
+}
+
+@keyframes skeleton-sweep {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+.skeleton-stack {
+  display: grid;
+  gap: 18px;
+}
+
+.skeleton-field {
+  display: grid;
+  gap: 8px;
+}
+
+.form-skeleton {
+  width: min(100%, 420px);
+  margin-block-start: 18px;
+}
+
+.loading-action-indicator {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 8px;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: loading-action-spin 0.75s linear infinite;
+}
+
+@keyframes loading-action-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-block,
+  .loading-action-indicator {
+    animation: none;
+  }
+}

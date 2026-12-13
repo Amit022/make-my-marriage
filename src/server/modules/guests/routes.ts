@@ -3,7 +3,7 @@ import { Router, type RequestHandler, type Request, type Response } from "expres
 import { ObjectId, type Filter } from "mongodb";
 import { z } from "zod";
 import {
-  createGuestRequest, guestReplyRequest, guestSignupRequest, guestResponseStatuses, rsvpLinkRequest, type GuestEvent, type GuestResponseStatus, type GuestSummary,
+  createGuestRequest, guestInviteDecisionRequest, guestReplyRequest, guestSignupRequest, guestResponseStatuses, rsvpLinkRequest, type GuestEvent, type GuestInviteDecision, type GuestResponseStatus, type GuestSummary,
 } from "../../../shared/contracts/guest.js";
 import { getDatabase, getMongoClient } from "../../infrastructure/mongodb/client.js";
 import { createSession, fail, privateRequests, resolvePlanner, setSessionCookie } from "../auth/session.js";
@@ -203,7 +203,7 @@ guestRouter.get("/:weddingId/guests", adminGuestRoute(async (req, res, { guests,
   }
   const deliveries = pageRecords.length ? await (await getEmailInvites()).find({
     weddingId, guestId: { $in: pageRecords.map((guest) => guest._id) }, revokedAt: null,
-  }, { projection: { guestId: 1, status: 1, acceptedBy: 1 } }).toArray() : [];
+  }, { projection: { guestId: 1, status: 1, acceptedBy: 1, decision: 1 } }).toArray() : [];
   const deliveryByGuest = new Map(deliveries.map((delivery) => [delivery.guestId.toHexString(), delivery]));
   const page = pageRecords.map((guest) => {
     const id = guest._id.toHexString();
@@ -211,7 +211,9 @@ guestRouter.get("/:weddingId/guests", adminGuestRoute(async (req, res, { guests,
     const delivery = deliveryByGuest.get(id);
     return {
       ...summarize(guest, eventReplies.map((reply) => reply.eventId), responses.get(id)),
-      replies: eventReplies, inviteStatus: delivery?.status, inviteAccepted: Boolean(delivery?.acceptedBy),
+      replies: eventReplies, inviteStatus: delivery?.status,
+      inviteAccepted: delivery?.decision ? delivery.decision === "accepted" : Boolean(delivery?.acceptedBy),
+      inviteDecision: delivery?.decision,
     };
   });
   res.json({ guests: page, total, rsvpCounts,
@@ -437,21 +439,36 @@ guestRsvpRouter.post("/register", async (req, res) => {
   }
 });
 
+async function respondToInvitation(req: Request, res: Response, token: string, decision: GuestInviteDecision) {
+  const access = await readRsvpGrant(token, res);
+  if (!access) return;
+  const user = await resolvePlanner(req);
+  if (!access.grant.requiresAccount || !user || user.emailNormalized !== access.guest.email) {
+    return fail(res, 403, "FORBIDDEN", "Sign in with the invited email address to respond.");
+  }
+  const now = new Date();
+  const result = await (await getEmailInvites()).updateOne({
+    _id: access.grant._id, revokedAt: null, expiresAt: { $gt: now },
+    $or: [{ acceptedBy: { $exists: false } }, { acceptedBy: user._id }],
+  }, { $set: {
+    decision,
+    decisionAt: now,
+    ...(decision === "accepted" ? { acceptedBy: user._id, acceptedAt: access.grant.acceptedAt ?? now } : {}),
+  } });
+  if (!result.matchedCount) return fail(res, 404, "NOT_FOUND", "This invitation is unavailable.");
+  res.sendStatus(204);
+}
+
 guestRsvpRouter.post("/accept", async (req, res) => {
   const input = rsvpLinkRequest.safeParse(req.body);
   if (!input.success) return fail(res, 400, "VALIDATION_ERROR", "This invitation link is incomplete.");
-  const access = await readRsvpGrant(input.data.token, res);
-  if (!access) return;
-  const user = await resolvePlanner(req);
-  if (!user || user.emailNormalized !== access.guest.email) {
-    return fail(res, 403, "FORBIDDEN", "Sign in with the invited email address to accept.");
-  }
-  const result = await (await getEmailInvites()).updateOne({
-    _id: access.grant._id, revokedAt: null, expiresAt: { $gt: new Date() },
-    $or: [{ acceptedBy: { $exists: false } }, { acceptedBy: user._id }],
-  }, { $set: { acceptedBy: user._id, acceptedAt: access.grant.acceptedAt ?? new Date() } });
-  if (!result.matchedCount) return fail(res, 404, "NOT_FOUND", "This invitation is unavailable.");
-  res.sendStatus(204);
+  await respondToInvitation(req, res, input.data.token, "accepted");
+});
+
+guestRsvpRouter.post("/respond", async (req, res) => {
+  const input = guestInviteDecisionRequest.safeParse(req.body);
+  if (!input.success) return fail(res, 400, "VALIDATION_ERROR", "Choose Accept, Maybe, or Reject.");
+  await respondToInvitation(req, res, input.data.token, input.data.decision);
 });
 
 guestRsvpRouter.post("/read", async (req, res) => {
@@ -471,8 +488,8 @@ guestRsvpRouter.post("/read", async (req, res) => {
       res.json({ next: existing ? "sign-in" : "sign-up", email, guestName: guest.displayName });
       return;
     }
-    if (!grant.acceptedBy?.equals(user._id)) {
-      res.json({ next: "accept", email, guestName: guest.displayName });
+    if (!grant.acceptedBy?.equals(user._id) || (grant.decision && grant.decision !== "accepted")) {
+      res.json({ next: "accept", email, guestName: guest.displayName, decision: grant.decision });
       return;
     }
   }
@@ -488,7 +505,8 @@ guestRsvpRouter.post("/read", async (req, res) => {
   const invitedEvents = await events.find({
     weddingId: grant.weddingId, _id: { $in: assigned.map(({ eventId }) => eventId) }, deletedAt: null,
   }).sort({ startsAt: 1 }).toArray();
-  res.json({ weddingName: wedding.displayName, guestName: guest.displayName, events: invitedEvents.map((event) => ({
+  res.json({ weddingName: wedding.displayName, guestName: guest.displayName,
+    canChangeInvitationResponse: Boolean(grant.requiresAccount), events: invitedEvents.map((event) => ({
     ...eventSummary(event), response: byEvent.get(event._id.toHexString()) ?? "no_response",
   })) });
 });
@@ -502,7 +520,8 @@ guestRsvpRouter.post("/reply", async (req, res) => {
   const { grant, guest } = access;
   if (grant.requiresAccount) {
     const user = await resolvePlanner(req);
-    if (!user || user.emailNormalized !== guest.email || !grant.acceptedBy?.equals(user._id)) {
+    if (!user || user.emailNormalized !== guest.email || !grant.acceptedBy?.equals(user._id)
+      || (grant.decision && grant.decision !== "accepted")) {
       return fail(res, 403, "FORBIDDEN", "Accept this invitation before replying.");
     }
   }

@@ -271,6 +271,7 @@ The guest directory lets couple admins list and add guests while keeping the sha
 - File validation, upload size/count controls, rate limits, and admin removal.
 - Mobile-first guest experience; accessible labels, focus states, contrast, and clear errors.
 - Loading, empty, saved, failure, retry, and deletion-confirmation states.
+- Use layout-matched skeletons during page data loads, with reduced-motion support. Keep entered values visible during form submissions.
 - Backups for MongoDB and version/recovery policy for S3.
 - Monitoring, error reporting, rollback, and incident contact/process for wedding-day use.
 - Export core wedding planning data.

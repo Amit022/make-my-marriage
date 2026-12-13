@@ -7,9 +7,11 @@ import type { GuestPage } from "../guests/GuestWorkspace.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { RoleBadge } from "../../components/RoleBadge.js";
 import { Icon } from "../../components/Icon.js";
+import { FormSkeleton } from "../../components/LoadingSkeleton.js";
 import { WeddingOnboarding } from "./WeddingOnboarding.js";
 import { EditProfileDialog } from "./EditProfileDialog.js";
 import { WeddingOverview } from "./WeddingOverview.js";
+import { WeddingOnboardingSkeleton, WeddingWorkspaceSkeleton } from "./WeddingLoading.js";
 import "./weddings.css";
 
 export function WeddingPage({ path, weddingId, guestPage }: { path: string; weddingId?: string; guestPage?: GuestPage }) {
@@ -75,6 +77,7 @@ export function WeddingPage({ path, weddingId, guestPage }: { path: string; wedd
     return <Navigate to={`/weddings/${firstMembership.weddingId}`} replace />;
   }
   if (session?.canCreateWedding && path === "/account") return <Navigate to="/onboarding" replace />;
+  if (!session && !sessionFailed && weddingId) return <WeddingWorkspaceSkeleton guests={Boolean(guestPage)} />;
 
   function profileControl(settings: boolean) {
     if (!session) return null;
@@ -148,11 +151,12 @@ export function WeddingPage({ path, weddingId, guestPage }: { path: string; wedd
           {profileControl(false)}
         </div>
       </header>
-      {!session && (
+      {!session && !sessionFailed && path === "/onboarding" && <WeddingOnboardingSkeleton />}
+      {!session && (sessionFailed || path !== "/onboarding") && (
         <main className="wedding-status">
           {sessionFailed
             ? <button type="button" className="button button-secondary" onClick={refreshSession}>Try again</button>
-            : <p role="status">Checking your session…</p>}
+            : <FormSkeleton label="Checking your account" />}
         </main>
       )}
       {session && !weddingId && (session.canCreateWedding
@@ -206,16 +210,13 @@ function WeddingDashboard({ weddingId, editing, onCloseEditor, profile, settings
   }, [attempt, weddingId, showToast, retry]);
 
   if (!wedding) {
+    if (!error) return <WeddingWorkspaceSkeleton guests={Boolean(guestPage)} />;
     return (
       <main className="wedding-status">
-        {error ? (
-          <>
-            {accessDenied && <p>Wedding workspace unavailable.</p>}
-            {!accessDenied && <button className="button button-secondary" type="button" onClick={retry}>Try again</button>}
-            <Link to="/">Back to home</Link>
-            {profile}
-          </>
-        ) : <p role="status">Opening your wedding workspace…</p>}
+        {accessDenied && <p>Wedding workspace unavailable.</p>}
+        {!accessDenied && <button className="button button-secondary" type="button" onClick={retry}>Try again</button>}
+        <Link to="/">Back to home</Link>
+        {profile}
       </main>
     );
   }

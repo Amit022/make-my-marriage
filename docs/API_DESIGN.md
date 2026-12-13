@@ -270,9 +270,9 @@ Wedding admin. Sends or queues email for an existing guest with an email address
 
 ### Email invitation acceptance and RSVP
 
-Guest list rows include `inviteAccepted` when a matching account has accepted an active email invitation. This is distinct from per-event RSVP responses.
+Guest list rows include `inviteDecision` when the invited account has responded. Older acceptances continue to appear through `inviteAccepted`. These fields are distinct from per-event RSVP responses.
 
-`POST /guest/rsvp/read` accepts `{ "token": "..." }` and directs newly issued links to signup or sign-in for the invited email. `POST /guest/rsvp/register` accepts the invitation token and a password to create a guest account. `POST /guest/rsvp/accept` associates the invitation with the matching signed-in account. Accepted invitations return the guest name, wedding title, and assigned event details. Pre-existing links retain account-free access until expiry. `POST /guest/rsvp/reply` accepts `{ "token": "...", "eventId": "...", "response": "attending" }`. The allowed choices are `attending` and `not_attending`. Both endpoints require a valid email invitation link and only operate on that guest's active invitations.
+`POST /guest/rsvp/read` accepts `{ "token": "..." }` and directs newly issued links to signup or sign-in for the invited email. `POST /guest/rsvp/register` accepts the invitation token and a password to create a guest account. `POST /guest/rsvp/respond` accepts `{ "token": "...", "decision": "accepted" }` from the matching signed-in account. The choices are `accepted`, `maybe`, and `rejected`. Guests can reopen the link and change their response. The existing `POST /guest/rsvp/accept` also records acceptance. Accepted invitations return the guest name, wedding title, and assigned event details. Pre-existing links retain account-free access until expiry. `POST /guest/rsvp/reply` takes a token, event ID, and either `attending` or `not_attending`. Event replies require an accepted invitation for account-based links and affect only that guest’s active event invitation.
 
 ### `POST /weddings/:weddingId/guests/:guestId/rsvp-links`
 

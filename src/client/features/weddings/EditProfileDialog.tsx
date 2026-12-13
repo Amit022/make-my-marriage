@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { updateProfileRequest, type PlannerSession } from "../../../shared/contracts/auth.js";
+import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 
 export function EditProfileDialog({ displayName, onClose, onSaved }: {
@@ -56,7 +57,9 @@ export function EditProfileDialog({ displayName, onClose, onSaved }: {
         {error && <p className="wedding-field-error" role="alert">{error}</p>}
         <div className="overview-profile-dialog-actions">
           <button className="button button-secondary" type="button" onClick={dismiss} disabled={saving}>Cancel</button>
-          <button className="button button-primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save profile"}</button>
+          <button className="button button-primary" type="submit" disabled={saving} aria-busy={saving}>
+            <LoadingAction pending={saving}>Save profile</LoadingAction>
+          </button>
         </div>
       </form>
     </dialog>

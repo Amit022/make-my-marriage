@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "../../components/Icon.js";
+import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import {
   createWeddingRequest, weddingCurrencies, weddingTimeZones,
   type WeddingDetails, type WeddingSummary,
@@ -214,8 +215,8 @@ export function WeddingOnboarding({
       </label>
       {error && <p className="wedding-field-error" role="alert">{error}</p>}
       <div className="wedding-submit">
-        <button className="button button-primary" disabled={saving} type="submit">
-          {saving ? "Saving…" : id ? "Save changes" : "Create wedding workspace"}
+        <button className="button button-primary" disabled={saving} aria-busy={saving} type="submit">
+          <LoadingAction pending={saving}>{id ? "Save changes" : "Create wedding workspace"}</LoadingAction>
         </button>
         {onCancel
           ? <button className="button button-plain" type="button" onClick={dismiss} disabled={saving}>Cancel</button>

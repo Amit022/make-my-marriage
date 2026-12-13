@@ -1,14 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { rsvpLinkRequest, type GuestInviteView, type GuestRsvpPage, type GuestResponseStatus } from "../../../shared/contracts/guest.js";
+import { guestInviteDecisions, rsvpLinkRequest, type GuestInviteDecision, type GuestInviteView, type GuestRsvpPage, type GuestResponseStatus } from "../../../shared/contracts/guest.js";
 import { apiRequest, authErrorMessage, authRequest } from "../auth/auth-api.js";
 import { RoleBadge } from "../../components/RoleBadge.js";
+import { FormSkeleton, LoadingAction } from "../../components/LoadingSkeleton.js";
 import { AuthLayout } from "../auth/AuthLayout.js";
 import "./guests.css";
 
 const labels: Record<GuestResponseStatus, string> = {
   no_response: "Awaiting reply", attending: "Attending", not_attending: "Declined", maybe: "Tentative",
 };
+const decisionLabels: Record<GuestInviteDecision, string> = { accepted: "Accept", maybe: "Maybe", rejected: "Reject" };
 
 export function GuestRsvp() {
   const { hash, pathname } = useLocation();
@@ -43,17 +45,12 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
     return () => controller.abort();
   }, [token, valid, attempt]);
 
-  async function continueInvitation(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saving || !next) return;
-    const password = new FormData(event.currentTarget).get("password");
-
+  async function submitInvitationAction(action: () => Promise<unknown>) {
+    if (saving) return;
     setSaving(true);
     setError("");
     try {
-      if (next.next === "sign-in") await authRequest("/login", { email: next.email, password });
-      if (next.next === "sign-up") await apiRequest<void>("/guest/rsvp/register", { token, password });
-      if (next.next === "accept") await apiRequest<void>("/guest/rsvp/accept", { token });
+      await action();
       reload();
       navigate(`/rsvp#${token}`, { replace: true });
     } catch (error) {
@@ -63,6 +60,29 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
     }
   }
 
+  function continueInvitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!next || next.next === "accept") return;
+    const password = new FormData(event.currentTarget).get("password");
+    void submitInvitationAction(() => next.next === "sign-in"
+      ? authRequest("/login", { email: next.email, password })
+      : apiRequest<void>("/guest/rsvp/register", { token, password }));
+  }
+
+  function invitationChoices(current?: GuestInviteDecision) {
+    return (
+      <div className="guest-rsvp-actions" role="group" aria-label="Invitation response" aria-busy={saving}>
+        {guestInviteDecisions.map((decision) => (
+          <button key={decision} type="button" disabled={saving} aria-pressed={current === decision}
+            className={`button ${decision === "accepted" ? "button-primary" : "button-secondary"}`}
+            onClick={() => void submitInvitationAction(() => apiRequest<void>("/guest/rsvp/respond", { token, decision }))}>
+            {decisionLabels[decision]}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
   if (next && next.next !== "accept" && pathname !== `/${next.next}`) {
     return <Navigate to={`/${next.next}#invite=${token}`} replace />;
   }
@@ -70,27 +90,31 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
     return <Navigate to={`/rsvp#${token}`} replace />;
   }
 
-  const title = next?.next === "sign-in" ? "Sign in to accept your invitation"
-    : next?.next === "sign-up" ? "Create an account to accept your invitation"
-    : next?.next === "accept" ? "Accept your invitation"
+  const title = next?.next === "sign-in" ? "Sign in to respond to your invitation"
+    : next?.next === "sign-up" ? "Create an account to respond to your invitation"
+    : next?.next === "accept" ? "Respond to your invitation"
     : page?.weddingName ?? "Wedding invitation";
 
   return (
     <AuthLayout title={title}>
       {!valid && <p role="alert">This invitation link is incomplete.</p>}
-      {valid && !view && !error && <p role="status">Opening your invitation…</p>}
+      {valid && !view && !error && <FormSkeleton label="Opening your invitation" />}
       {error && <p role="alert" className="auth-error">{error}</p>}
       {error && !view && <button className="button button-secondary" type="button" onClick={reload}>Try again</button>}
-      {next && (
+      {next?.next === "accept" && (
+        <div>
+          <p>Hello {next.guestName}. How would you like to respond?</p>
+          {next.decision && <p role="status">Response saved. You can change it below.</p>}
+          {invitationChoices(next.decision)}
+        </div>
+      )}
+      {next && next.next !== "accept" && (
         <form className="auth-form" onSubmit={continueInvitation}>
-          {next.next === "accept" ? <p>Hello {next.guestName}. Accept the invitation to see your wedding details.</p> : <>
-            <label>Email address<input name="email" type="email" autoComplete="username" value={next.email} readOnly /></label>
-            <label>Password<input name="password" type="password" required
-              autoComplete={next.next === "sign-up" ? "new-password" : "current-password"} /></label>
-          </>}
-          <button className="button button-primary" type="submit" disabled={saving}>
-            {saving ? "Please wait…" : next.next === "accept" ? "Accept invitation"
-              : next.next === "sign-up" ? "Create account" : "Sign in"}
+          <label>Email address<input name="email" type="email" autoComplete="username" value={next.email} readOnly /></label>
+          <label>Password<input name="password" type="password" required
+            autoComplete={next.next === "sign-up" ? "new-password" : "current-password"} /></label>
+          <button className="button button-primary" type="submit" disabled={saving} aria-busy={saving}>
+            <LoadingAction pending={saving}>{next.next === "sign-up" ? "Create account" : "Sign in"}</LoadingAction>
           </button>
           {error && <button className="button button-secondary" type="button" onClick={reload}>Reload invitation</button>}
         </form>
@@ -101,6 +125,12 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
           ? <p>Your event details will appear here once they’re available. Keep this link to RSVP later.</p>
           : <p>Please reply to each event below.</p>}
         {page.events.map((event) => <EventReply key={event.id} event={event} token={token} />)}
+        {page.canChangeInvitationResponse && (
+          <details className="guest-rsvp-card">
+            <summary>Change invitation response</summary>
+            {invitationChoices("accepted")}
+          </details>
+        )}
       </>}
     </AuthLayout>
   );

@@ -5,8 +5,10 @@ import {
 } from "../../../shared/contracts/guest.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { Icon } from "../../components/Icon.js";
+import { LoadingAction, LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
 import { apiRequest, AuthApiError, authErrorMessage } from "../auth/auth-api.js";
 import { previewEvents, previewGuests } from "./guest-preview.js";
+import { GuestTableSkeleton } from "./GuestTableSkeleton.js";
 import "./guests.css";
 
 export type GuestPage = "list" | "new";
@@ -20,7 +22,7 @@ const responseIcons: Record<GuestResponseStatus, string> = {
   no_response: "schedule", attending: "check_circle", not_attending: "cancel", maybe: "help",
 };
 const invitationLabels = {
-  accepted: "Accepted", sent: "Sent", queued: "Queued", failed: "Send failed", none: "Not invited",
+  accepted: "Accepted", maybe: "Maybe", rejected: "Rejected", sent: "Sent", queued: "Queued", failed: "Send failed",
 };
 const previewOptions: GuestOptions = {
   events: previewEvents,
@@ -199,21 +201,26 @@ function GuestDirectory({ guestPath, options, optionsFailed, retryOptions, revis
         {filters}
         {view === "event" && event && <EventFilters event={event} options={lists?.events ?? []} counts={result?.rsvpCounts}
           status={status} onEvent={(id) => { setEventId(id); setStatus(undefined); }} onStatus={setStatus} />}
-        {view === "event" && !event && (
+        {view === "event" && !event && (lists || optionsFailed ? (
           <div className="guest-card guest-empty">
             <span className="guest-empty-icon"><Icon name="event" /></span>
             {lists ? <>
               <h2>No events to show yet</h2>
               <p>Once events are available, you can see the guests and responses for each one here.</p>
-            </> : optionsFailed
-              ? <button className="button button-secondary" type="button" onClick={retryOptions}>Reload wedding events</button>
-              : <p role="status">Loading wedding events…</p>}
+            </> : <button className="button button-secondary" type="button" onClick={retryOptions}>Reload wedding events</button>}
           </div>
-        )}
-        {loading && !result && <p role="status">Loading guests…</p>}
+        ) : <LoadingSkeleton label="Loading wedding events" className="guest-card guest-event-card">
+          <div className="skeleton-stack">
+            <SkeletonBlock width="min(100%, 250px)" height={44} />
+            <div className="guest-event-counts">
+              {[0, 1, 2, 3].map((count) => <SkeletonBlock key={count} height={44} />)}
+            </div>
+          </div>
+        </LoadingSkeleton>)}
+        {loading && !result && <GuestTableSkeleton byEvent={view === "event"} />}
         {result && <GuestTable result={result} events={lists?.events ?? []} byEvent={view === "event"} guestPath={guestPath} onRemove={setGuestToRemove} onRetryInvite={isPreview ? undefined : onRetryInvite} />}
-        {loadMore && <button className="button button-secondary guest-load-more" type="button" disabled={loading} onClick={loadMore}>
-          {loading ? "Loading…" : "Load more guests"}
+        {loadMore && <button className="button button-secondary guest-load-more" type="button" disabled={loading} aria-busy={loading} onClick={loadMore}>
+          <LoadingAction pending={loading}>Load more guests</LoadingAction>
         </button>}
       </>
     );
@@ -354,7 +361,7 @@ function EventFilters({ event, options, counts, status, onEvent, onStatus }: {
           </div>
         </div>
         <dl className="guest-event-counts">
-          {totals.map(([label, count, tone]) => <div key={label} data-status={tone}><dt>{label}</dt><dd>{counts ? count : "—"}</dd></div>)}
+          {totals.map(([label, count, tone]) => <div key={label} data-status={tone}><dt>{label}</dt><dd>{counts ? count : <SkeletonBlock width="22px" height={14} />}</dd></div>)}
         </dl>
       </div>
       <div className="guest-status-toolbar">
@@ -395,7 +402,7 @@ function GuestTable({ result, events, byEvent, guestPath, onRemove, onRetryInvit
         </tr></thead>
         <tbody>
           {result.guests.map((guest) => {
-            const invitationStatus = guest.inviteAccepted ? "accepted" : guest.inviteStatus ?? "none";
+            const invitationStatus = guest.inviteDecision ?? (guest.inviteAccepted ? "accepted" : guest.inviteStatus);
             return (
               <tr key={guest.id}>
                 <th scope="row" aria-labelledby={`guest-name-${guest.id}`}>
@@ -415,7 +422,7 @@ function GuestTable({ result, events, byEvent, guestPath, onRemove, onRetryInvit
                       <span className="guest-chip" key={event.id}>{event.name}</span>
                     )) : "—"}
                   </div></td>
-                  <td><span className="guest-chip" data-status={invitationStatus}>{invitationLabels[invitationStatus]}</span></td>
+                  <td>{invitationStatus ? <span className="guest-chip" data-status={invitationStatus}>{invitationLabels[invitationStatus]}</span> : "—"}</td>
                 </>}
                 <td className="guest-row-action">
                   {onRetryInvite && (guest.inviteStatus === "failed" || guest.inviteStatus === "queued") && (
@@ -578,8 +585,8 @@ function AddGuest({ guestPath, options, onSaved }: { guestPath: string; options?
         <div className="guest-form-actions">
           <p><Icon name="info" /> You can assign events later.</p>
           <button className="button button-secondary" type="button" disabled={saving} onClick={close}>Cancel</button>
-          <button className="button button-primary" type="submit" disabled={saving}>
-            {saving ? "Saving…" : "Save & send invite"}
+          <button className="button button-primary" type="submit" disabled={saving} aria-busy={saving}>
+            <LoadingAction pending={saving}>Save &amp; send invite</LoadingAction>
           </button>
         </div>
       </form>

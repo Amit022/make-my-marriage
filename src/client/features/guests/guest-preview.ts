@@ -24,7 +24,7 @@ export const previewGuests: PreviewGuest[] = [
   { id: "siddharth", displayName: "Siddharth Mehta", email: "siddharth@example.com", phone: null, groupName: groom, householdName: "Mehta Cousins",
     eventIds: ["sangeet", "ceremony", "reception"], inviteStatus: "failed", replies: { sangeet: "not_attending" } },
   { id: "nandini", displayName: "Nandini Rao", email: "nandini@example.com", phone: null, groupName: "Friends", householdName: "College Friends",
-    eventIds: ["mehendi", "ceremony"], replies: { mehendi: "attending" } },
+    eventIds: ["mehendi", "ceremony"], inviteStatus: "sent", inviteDecision: "maybe", replies: {} },
   { id: "raghavendra", displayName: "Raghavendra Joshi", email: "raghavendra@example.com", phone: null, groupName: "Family friends", householdName: "Joshi Family",
-    eventIds: ["ceremony", "reception"], replies: { reception: "attending" } },
+    eventIds: ["ceremony", "reception"], inviteStatus: "sent", inviteDecision: "rejected", replies: {} },
 ];
