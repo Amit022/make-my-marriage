@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import type { PlannerSession } from "../../../shared/contracts/auth.js";
 import type { WeddingMembership, WeddingSummary } from "../../../shared/contracts/wedding.js";
 import { apiRequest, AuthApiError, authErrorMessage, authRequest } from "../auth/auth-api.js";
@@ -17,8 +17,11 @@ import "./weddings.css";
 
 export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }: { path: string; weddingId?: string; guestPage?: GuestPage; taskPage?: boolean; eventPage?: EventPage }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const showToast = useWorkspaceToast();
   const signIn = useEffectEvent(() => navigate("/sign-in", { replace: true }));
+  const [eventWedding, setEventWedding] = useState<WeddingSummary>();
+  const [eventStepFailed, setEventStepFailed] = useState(false);
   const [session, setSession] = useState<PlannerSession>();
   const [sessionFailed, setSessionFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -74,7 +77,20 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
     .map((part) => Array.from(part)[0]).join("");
   const firstMembership = session?.memberships[0];
   const workspaceRole = session?.memberships.find((membership) => membership.weddingId === weddingId)?.role;
-  if (session && !weddingId && firstMembership) {
+  const eventStepId = path === "/onboarding" && params.get("step") === "event" && session?.canCreateWedding
+    && firstMembership?.role === "admin" ? firstMembership.weddingId : undefined;
+  const currentEventWedding = eventWedding?.id === eventStepId ? eventWedding : undefined;
+
+  useEffect(() => {
+    if (!eventStepId || currentEventWedding) return;
+    const controller = new AbortController();
+    apiRequest<WeddingSummary>(`/weddings/${encodeURIComponent(eventStepId)}`, undefined, controller.signal)
+      .then((wedding) => { if (!controller.signal.aborted) setEventWedding(wedding); })
+      .catch(() => { if (!controller.signal.aborted) setEventStepFailed(true); });
+    return () => controller.abort();
+  }, [eventStepId, currentEventWedding]);
+
+  if (session && !weddingId && firstMembership && !eventStepId) {
     return <Navigate to={`/weddings/${firstMembership.weddingId}${firstMembership.role === "organizer" ? "/events" : ""}`} replace />;
   }
   if (session?.canCreateWedding && path === "/account") return <Navigate to="/onboarding" replace />;
@@ -160,12 +176,21 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
             : <FormSkeleton label="Checking your account" />}
         </main>
       )}
-      {session && !weddingId && (session.canCreateWedding
-        ? <WeddingOnboarding onCreated={(wedding, addEvent) => {
-          setSession({ ...session, memberships: [{ weddingId: wedding.id, role: "admin" }] });
-          navigate(`/weddings/${wedding.id}${addEvent ? "/events/new" : ""}`, { replace: true });
-        }} onConflict={refreshSession} />
-        : <main className="wedding-status"><h1>Your planner account</h1><p>Open your wedding invitation to join a workspace.</p></main>)}
+      {session && !weddingId && (eventStepId && !currentEventWedding
+        ? eventStepFailed ? <main className="wedding-status">
+          <p>Couldn’t load your wedding details.</p>
+          <Link className="button button-secondary" to={`/weddings/${eventStepId}`} replace>Go to Overview</Link>
+        </main> : <WeddingOnboardingSkeleton />
+        : session.canCreateWedding
+          ? <WeddingOnboarding eventWedding={currentEventWedding} onFinish={currentEventWedding
+            ? () => navigate(`/weddings/${currentEventWedding.id}`, { replace: true }) : undefined}
+            onCreated={(wedding) => {
+              setEventWedding(wedding);
+              setSession({ ...session, memberships: [{ weddingId: wedding.id, role: "admin" }] });
+              navigate("/onboarding?step=event", { replace: true });
+            }} onConflict={refreshSession} />
+          : <main className="wedding-status"><h1>Your planner account</h1><p>Open your wedding invitation to join a workspace.</p></main>)}
+
     </div>
   );
 }

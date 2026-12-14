@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { EventForm } from "../events/EventForm.js";
 import { Icon } from "../../components/Icon.js";
 import { FormSelect } from "../../components/FormSelect.js";
 import { LoadingAction } from "../../components/LoadingSkeleton.js";
@@ -40,9 +41,11 @@ const titleLimit = 120;
 type FieldErrors = Partial<Record<keyof WeddingDetails, string>>;
 
 export function WeddingOnboarding({
-  onCreated, onConflict, initialWedding, onCancel,
+  onCreated, onConflict, initialWedding, onCancel, eventWedding, onFinish,
 }: {
-  onCreated: (wedding: WeddingSummary, addEvent?: boolean) => void;
+  onCreated: (wedding: WeddingSummary) => void;
+  eventWedding?: WeddingSummary;
+  onFinish?: () => void;
   onConflict?: () => void;
   initialWedding?: WeddingSummary;
   onCancel?: () => void;
@@ -135,14 +138,13 @@ export function WeddingOnboarding({
       return;
     }
 
-    const addEvent = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "add-event";
     setSaving(true);
     try {
       const wedding = id
         ? await apiRequest<WeddingSummary>(`/weddings/${encodeURIComponent(id)}`, result.data, undefined, "PATCH")
         : await apiRequest<WeddingSummary>("/weddings", result.data);
       dialog.current?.close();
-      onCreated(wedding, addEvent);
+      onCreated(wedding);
     } catch (error) {
       if (error instanceof AuthApiError && error.status === 409) onConflict?.();
       setError(error instanceof AuthApiError && error.status < 500
@@ -153,9 +155,10 @@ export function WeddingOnboarding({
     }
   }
 
-  const title = details.displayName.trim() || example.displayName;
-  const bride = details.brideName.trim() || example.brideName;
-  const groom = details.groomName.trim() || example.groomName;
+  const preview = eventWedding ?? details;
+  const title = preview.displayName.trim() || example.displayName;
+  const bride = preview.brideName.trim() || example.brideName;
+  const groom = preview.groomName.trim() || example.groomName;
 
   const brideFirstName = details.brideName.trim().split(/\s+/, 1)[0];
   const groomFirstName = details.groomName.trim().split(/\s+/, 1)[0];
@@ -218,11 +221,9 @@ export function WeddingOnboarding({
       {error && <p className="wedding-field-error" role="alert">{error}</p>}
       <div className="wedding-submit">
         <button className="button button-primary" disabled={saving} aria-busy={saving} type="submit">
-          <LoadingAction pending={saving}>{id ? "Save changes" : "Create wedding workspace"}</LoadingAction>
+          <LoadingAction pending={saving}>{id ? "Save changes" : "Next"}</LoadingAction>
         </button>
-        {onCancel
-          ? <button className="button button-plain" type="button" onClick={dismiss} disabled={saving}>Cancel</button>
-          : <button className="button button-secondary" type="submit" value="add-event" disabled={saving}>Create workspace &amp; add event</button>}
+        {onCancel && <button className="button button-plain" type="button" onClick={dismiss} disabled={saving}>Cancel</button>}
       </div>
     </form>
   );
@@ -242,32 +243,42 @@ export function WeddingOnboarding({
 
   return (
     <main className="wedding-onboarding">
-      <header className="wedding-intro">
-        <h1>Bring your wedding to life</h1>
-        <p>Set up a private space to plan your wedding together.</p>
-      </header>
-      {form}
-      <section className="wedding-preview" aria-label="Wedding workspace preview">
-        <div className="wedding-preview-top">
-          <div className="wedding-preview-label">
-            <span className="wedding-initials" aria-hidden="true">{bride[0]}&amp;{groom[0]}</span>
-            <span><Icon name="lock" /> Private workspace</span>
+      <div className="wedding-onboarding-preview">
+        <header className="wedding-intro">
+          <h1>Bring your wedding to life</h1>
+          <p>Set up a private space to plan your wedding together.</p>
+        </header>
+        <section className="wedding-preview" aria-label="Wedding workspace preview">
+          <div className="wedding-preview-top">
+            <div className="wedding-preview-label">
+              <span className="wedding-initials" aria-hidden="true">{bride[0]}&amp;{groom[0]}</span>
+              <span><Icon name="lock" /> Private workspace</span>
+            </div>
+            <h2>{title}</h2>
+            <p>{bride} &amp; {groom}</p>
+            <div className="wedding-meta">
+              <span><Icon name="calendar_today" /> {preview.weddingDate ? formatWeddingDate(preview.weddingDate) : "Nov 14, 2026"}</span>
+              <span><Icon name="location_on" /> {preview.primaryLocation.trim() || example.primaryLocation}</span>
+            </div>
           </div>
-          <h2>{title}</h2>
-          <p>{bride} &amp; {groom}</p>
-          <div className="wedding-meta">
-            <span><Icon name="calendar_today" /> {details.weddingDate ? formatWeddingDate(details.weddingDate) : "Nov 14, 2026"}</span>
-            <span><Icon name="location_on" /> {details.primaryLocation.trim() || example.primaryLocation}</span>
+          <div className="wedding-preview-body">
+            <p>{preview.description.trim() || example.description}</p>
+            <dl>
+              <div><dt>Time zone</dt><dd>{preview.timeZone || "Asia/Kolkata"}</dd></div>
+              <div><dt>Currency</dt><dd>{currencyLabel(preview.currency || "INR")}</dd></div>
+            </dl>
           </div>
-        </div>
-        <div className="wedding-preview-body">
-          <p>{details.description.trim() || example.description}</p>
-          <dl>
-            <div><dt>Time zone</dt><dd>{details.timeZone || "Asia/Kolkata"}</dd></div>
-            <div><dt>Currency</dt><dd>{currencyLabel(details.currency || "INR")}</dd></div>
-          </dl>
-        </div>
-      </section>
+        </section>
+      </div>
+      {eventWedding && onFinish ? <section className="wedding-event-step" aria-labelledby="onboarding-event-title">
+        <header>
+          <p className="wedding-event-step-label">Step 2 of 2 · Optional</p>
+          <h2 id="onboarding-event-title">Add your first event</h2>
+          <p>Start with one ceremony, or skip for now and add events later from your dashboard.</p>
+        </header>
+        <EventForm apiPath={`/weddings/${encodeURIComponent(eventWedding.id)}/events`}
+          onboardingDate={eventWedding.weddingDate} defaultZone={eventWedding.timeZone} onCancel={onFinish} onSaved={onFinish} />
+      </section> : form}
     </main>
   );
 }

@@ -474,3 +474,64 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+
+.wedding-event-step {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-width: 0;
+}
+
+.wedding-event-step > header {
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.wedding-event-step h2 {
+  margin: 6px 0;
+  font: 700 clamp(25px, 3vw, 34px)/1.16 var(--font-heading);
+}
+
+.wedding-event-step > header p { color: var(--ink-muted); }
+
+.wedding-event-step > header .wedding-event-step-label {
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.wedding-event-step .event-form {
+  --event-line: var(--border);
+  --event-surface: #f4f0e8;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--white);
+  box-shadow: 0 2px 3px rgb(31 27 24 / 0.06);
+}
+
+.wedding-event-step .event-dialog-actions { justify-content: space-between; }
+.wedding-event-step .event-date-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+@media (max-width: 850px) {
+  .wedding-event-step { grid-column: 1; grid-row: 2; }
+}
+
+@media (max-width: 520px) {
+  .wedding-event-step .event-date-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+.wedding-onboarding-preview {
+  display: grid;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  gap: 26px;
+  padding-block-start: clamp(28px, 7vw, 100px);
+}
+
+@media (max-width: 850px) {
+  .wedding-onboarding-preview { display: contents; }
+  .wedding-onboarding-preview .wedding-intro { grid-column: 1; grid-row: 1; }
+  .wedding-onboarding-preview .wedding-preview { grid-column: 1; grid-row: 3; }
+}
