@@ -1,3 +1,4 @@
+import type { EventDetails } from "../../../shared/contracts/event.js";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { OnboardingLayout } from "./OnboardingLayout.js";
 import { EventForm } from "../events/EventForm.js";
@@ -42,9 +43,10 @@ const titleLimit = 120;
 type FieldErrors = Partial<Record<keyof WeddingDetails, string>>;
 
 export function WeddingOnboarding({
-  onCreated, onConflict, initialWedding, onCancel, setupWedding, eventStep = false, onFinish, onBack, profile, finishingSetup,
+  onCreated, onConflict, initialWedding, onCancel, setupWedding, eventStep = false, onFinish, onBack, profile, finishingSetup, onCompleted,
 }: {
   onCreated: (wedding: WeddingSummary) => void;
+  onCompleted?: (wedding: WeddingSummary) => void;
   setupWedding?: WeddingSummary;
   eventStep?: boolean;
   onBack?: () => void;
@@ -61,6 +63,8 @@ export function WeddingOnboarding({
     brideName: "", groomName: "", displayName: "", weddingDate: "", primaryLocation: "",
     description: "", timeZone: deviceTimeZone, currency: "INR", ...initialDetails,
   }));
+  const [draftEventStep, setDraftEventStep] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -144,11 +148,16 @@ export function WeddingOnboarding({
       return;
     }
 
+    if (!id) {
+      setErrors({});
+      setDetails(result.data);
+      setDraftEventStep(true);
+      return;
+    }
+
     setSaving(true);
     try {
-      const wedding = id
-        ? await apiRequest<WeddingSummary>(`/weddings/${encodeURIComponent(id)}`, result.data, undefined, "PATCH")
-        : await apiRequest<WeddingSummary>("/weddings", result.data);
+      const wedding = await apiRequest<WeddingSummary>(`/weddings/${encodeURIComponent(id)}`, result.data, undefined, "PATCH");
       dialog.current?.close();
       onCreated(wedding);
     } catch (error) {
@@ -158,6 +167,20 @@ export function WeddingOnboarding({
         : "We couldn’t save your wedding. Please try again.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function createWorkspace(firstEvent: EventDetails | null) {
+    if (creating) return;
+    setCreating(true);
+    try {
+      const wedding = await apiRequest<WeddingSummary>("/weddings", { wedding: details, firstEvent });
+      onCompleted?.(wedding);
+    } catch (failure) {
+      if (failure instanceof AuthApiError && failure.status === 409) onConflict?.();
+      throw failure;
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -258,11 +281,15 @@ export function WeddingOnboarding({
     );
   }
 
-  return <OnboardingLayout eventStep={eventStep} profile={profile} preview={<>
+  return <OnboardingLayout eventStep={eventStep || draftEventStep} profile={profile} preview={<>
     <h2>{title}</h2>
     <p>{bride} &amp; {groom} <span aria-hidden="true">·</span> {preview.weddingDate ? formatWeddingDate(preview.weddingDate) : "Nov 14, 2027"} <span aria-hidden="true">·</span> {preview.primaryLocation.trim() || example.primaryLocation}</p>
   </>}>
-    {eventStep && setupWedding && onFinish ? <section className="onboarding-event-card" aria-labelledby="onboarding-event-title">
+    {draftEventStep ? <section className="onboarding-event-card" aria-labelledby="onboarding-event-title">
+      <EventForm onboardingDate={details.weddingDate} defaultZone={details.timeZone}
+        onBack={() => setDraftEventStep(false)} onCancel={() => createWorkspace(null)} onSaved={() => {}}
+        onCreate={createWorkspace} finishingSetup={creating} />
+    </section> : eventStep && setupWedding && onFinish ? <section className="onboarding-event-card" aria-labelledby="onboarding-event-title">
       <EventForm apiPath={`/weddings/${encodeURIComponent(setupWedding.id)}/events`}
         onboardingDate={setupWedding.weddingDate} defaultZone={setupWedding.timeZone}
         onBack={onBack} onCancel={onFinish} onSaved={onFinish} finishingSetup={finishingSetup} />

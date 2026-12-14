@@ -255,6 +255,7 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
                   setFinishingSetup(false);
                 }
               } : undefined}
+              onCompleted={(wedding) => navigate(`/weddings/${wedding.id}`, { replace: true })}
               onCreated={(wedding) => {
                 setEventWedding(wedding);
                 navigate("/onboarding/events", { replace: true });

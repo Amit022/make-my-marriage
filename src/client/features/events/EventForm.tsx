@@ -6,8 +6,9 @@ import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { eventInstant, eventZoneLabel, localEventTime } from "./event-time.js";
 
-export function EventForm({ apiPath, defaultZone, event, onboardingDate, onBack, onCancel, onSaved, onBusy, finishingSetup }: {
-  apiPath: string; defaultZone: string; event?: WeddingEvent; onboardingDate?: string;
+export function EventForm({ apiPath, defaultZone, event, onboardingDate, onBack, onCancel, onSaved, onBusy, finishingSetup, onCreate }: {
+  onCreate?: (event: EventDetails) => Promise<void>;
+  apiPath?: string; defaultZone: string; event?: WeddingEvent; onboardingDate?: string;
   onBack?: () => void; onCancel: () => void | Promise<void>; onSaved: (saved: WeddingEvent) => void | Promise<void>; finishingSetup?: boolean; onBusy?: (busy: boolean) => void;
 }) {
   const start = event && localEventTime(event.startsAt, event.timeZone);
@@ -68,6 +69,11 @@ export function EventForm({ apiPath, defaultZone, event, onboardingDate, onBack,
     setSaving(true);
     onBusy?.(true);
     try {
+      if (onCreate) {
+        await onCreate(result.data);
+        return;
+      }
+      if (!apiPath) throw new Error("Missing event endpoint.");
       const saved = event
         ? await apiRequest<WeddingEvent>(`${apiPath}/${event.id}`, { ...result.data, expectedRevision: event.revision }, undefined, "PATCH")
         : await apiRequest<WeddingEvent>(apiPath, result.data);

@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { eventDetailsRequest } from "../../../shared/contracts/event.js";
+import { getEventStore } from "../events/store.js";
 import { Router, type RequestHandler } from "express";
 import { ObjectId } from "mongodb";
 import { createWeddingRequest } from "../../../shared/contracts/wedding.js";
@@ -8,6 +11,11 @@ import { eventRouter } from "../events/routes.js";
 import { taskRouter } from "../tasks/routes.js";
 import { guestRouter } from "../guests/routes.js";
 import { getWeddingStore, weddingSummary } from "./store.js";
+
+const onboardingRequest = z.object({
+  wedding: createWeddingRequest,
+  firstEvent: eventDetailsRequest.nullable(),
+}).strict().refine(({ wedding, firstEvent }) => !firstEvent || firstEvent.timeZone === wedding.timeZone);
 
 export const weddingRouter = Router();
 weddingRouter.use(privateRequests);
@@ -22,11 +30,14 @@ weddingRouter.post("/", async (req, res) => {
     return fail(res, 403, "FORBIDDEN", "Only the couple can create a wedding workspace.");
   }
 
-  const input = createWeddingRequest.safeParse(req.body);
-  if (!input.success) return fail(res, 400, "VALIDATION_ERROR", "Check the wedding details and try again.");
+  const onboarding = onboardingRequest.safeParse(req.body);
+  const input = onboarding.success ? onboarding.data.wedding : createWeddingRequest.safeParse(req.body).data;
+  if (!input) return fail(res, 400, "VALIDATION_ERROR", "Check the wedding and event details and try again.");
+  const firstEvent = onboarding.success ? onboarding.data.firstEvent : null;
 
   const { weddings, memberships } = await getWeddingStore();
   const client = await getMongoClient();
+  const eventStore = firstEvent ? await getEventStore() : undefined;
 
   try {
     const wedding = await client.withSession((transaction) => transaction.withTransaction(async () => {
@@ -34,11 +45,20 @@ weddingRouter.post("/", async (req, res) => {
       if (existing) return null;
 
       const now = new Date();
-      const document = { ...input.data, _id: new ObjectId(), createdBy: user._id, createdAt: now, updatedAt: now, onboardingPending: true };
+      const document = { ...input, _id: new ObjectId(), createdBy: user._id, createdAt: now, updatedAt: now,
+        ...(!onboarding.success && { onboardingPending: true }) };
       await weddings.insertOne(document, { session: transaction });
       await memberships.insertOne({
         userId: user._id, weddingId: document._id, role: "admin", status: "active", createdAt: now,
       }, { session: transaction });
+      if (firstEvent && eventStore) {
+        const { startsAt, endsAt, ...event } = firstEvent;
+        await eventStore.events.insertOne({
+          ...event, _id: new ObjectId(), weddingId: document._id, revision: 1, deletedAt: null,
+          startsAt: new Date(startsAt), endsAt: endsAt ? new Date(endsAt) : null,
+          createdBy: user._id, updatedBy: user._id, createdAt: now, updatedAt: now,
+        }, { session: transaction });
+      }
       return document;
     }));
 
