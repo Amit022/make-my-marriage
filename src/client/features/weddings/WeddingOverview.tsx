@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { EventDialog, EventsWorkspace, type EventPage } from "../events/EventsWorkspace.js";
 import { eventTimeLabel, localEventTime } from "../events/event-time.js";
-import { apiRequest } from "../auth/auth-api.js";
+import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
 import type { EventList } from "../../../shared/contracts/event.js";
 import { GuestWorkspace, type GuestPage } from "../guests/GuestWorkspace.js";
@@ -328,10 +328,12 @@ function UpcomingEvents({ wedding, path, revision, onAdd }: { wedding: WeddingSu
         <ul className="overview-rows">{events.map((event) => {
           const { date } = localEventTime(event.startsAt, wedding.timeZone);
           const month = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(new Date(date));
-          return <li key={event.id}>
-            <span className="overview-date"><small>{month.toUpperCase()}</small><strong>{Number(date.slice(-2))}</strong></span>
-            <div><h3><Link to={`${path}/${event.id}`}>{event.name}</Link></h3>
-              <p>{eventTimeLabel(event.startsAt, wedding.timeZone)} · {event.location.name}</p></div>
+          return <li key={event.id} className="overview-event-row">
+            <Link to={`${path}/${event.id}`} className="overview-event-link" aria-label={`View event: ${event.name}`}>
+              <span className="overview-date"><small>{month.toUpperCase()}</small><strong>{Number(date.slice(-2))}</strong></span>
+              <div><h3>{event.name}</h3>
+                <p>{eventTimeLabel(event.startsAt, wedding.timeZone)} · {event.location.name}</p></div>
+            </Link>
           </li>;
         })}</ul>
       ) : <p>No upcoming events yet.</p>}
@@ -345,7 +347,26 @@ function UpcomingTasks({ path, timeZone, options, revision, onAdd }: {
   const [result, setResult] = useState<{ tasks: WeddingTask[]; total: number }>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [completing, setCompleting] = useState(false);
+  const showToast = useWorkspaceToast();
   const today = taskToday(timeZone);
+
+  async function completeTask(task: WeddingTask) {
+    setCompleting(true);
+    try {
+      await apiRequest(`${path}/${task.id}`, { expectedRevision: task.revision, status: "done" }, undefined, "PATCH");
+      setResult((current) => current?.tasks.some(({ id }) => id === task.id) ? {
+        tasks: current.tasks.filter(({ id }) => id !== task.id),
+        total: current.total - 1,
+      } : current);
+      showToast({ tone: "success", message: "Task marked done." });
+    } catch (error) {
+      showToast({ tone: "error", message: authErrorMessage(error) });
+    } finally {
+      setRetry((value) => value + 1);
+      setCompleting(false);
+    }
+  }
   useEffect(() => {
     const controller = new AbortController();
     apiRequest<{ tasks: WeddingTask[]; total: number }>(`${path}/due-next`, undefined, controller.signal)
@@ -366,7 +387,8 @@ function UpcomingTasks({ path, timeZone, options, revision, onAdd }: {
         const event = options?.events.find(({ id }) => id === task.eventId)?.name;
         const due = task.dueDate && new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(task.dueDate));
         return <li key={task.id}>
-          <span className="overview-check" aria-hidden="true" />
+          <input type="checkbox" className="overview-check" checked={false} disabled={completing}
+            aria-label={`Mark ${task.title} done`} onChange={() => void completeTask(task)} />
           <div><h3>{task.title}</h3><p>{[owner ?? (task.assigneeId ? "Assigned" : "Unassigned"), event].filter(Boolean).join(" · ")}</p></div>
           <span className="overview-tag" data-tone={overdue ? "red" : "neutral"}>
             {due ? `${overdue ? "Overdue · " : "Due "}${due}` : taskLabels[task.status]}
