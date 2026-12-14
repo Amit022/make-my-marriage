@@ -5,6 +5,7 @@ import { getDatabase } from "../../infrastructure/mongodb/client.js";
 interface Wedding extends WeddingDetails {
   _id: ObjectId;
   createdBy: ObjectId;
+  onboardingPending?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

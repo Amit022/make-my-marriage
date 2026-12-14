@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
-import type { ClientSession } from "mongodb";
+import { ObjectId, type ClientSession } from "mongodb";
 import type { PlannerSession } from "../../../shared/contracts/auth.js";
-import { listMemberships } from "../weddings/store.js";
+import { getWeddingStore, listMemberships } from "../weddings/store.js";
 import { appUrl } from "./config.js";
 import { createToken, hashToken } from "./credentials.js";
 import { getAuthStore, type PlannerAccount } from "./store.js";
@@ -74,9 +74,18 @@ export async function revokeSession(token: string) {
 }
 
 export async function sessionResponse(user: PlannerAccount): Promise<PlannerSession> {
+  const memberships = await listMemberships(user._id);
+  const canCreateWedding = user.accountKind === undefined || user.accountKind === "couple";
+  const adminIds = memberships.filter(({ role }) => role === "admin").map(({ weddingId }) => new ObjectId(weddingId));
+  const pending = canCreateWedding && adminIds.length
+    ? await (await getWeddingStore()).weddings.findOne({
+      _id: { $in: adminIds }, createdBy: user._id, onboardingPending: true,
+    }, { projection: { _id: 1 } })
+    : undefined;
   return {
     user: { id: user._id.toHexString(), email: user.emailNormalized, displayName: user.displayName },
-    canCreateWedding: user.accountKind === undefined || user.accountKind === "couple",
-    memberships: await listMemberships(user._id),
+    canCreateWedding,
+    memberships,
+    pendingOnboardingWeddingId: pending?._id.toHexString(),
   };
 }

@@ -42,14 +42,15 @@ const titleLimit = 120;
 type FieldErrors = Partial<Record<keyof WeddingDetails, string>>;
 
 export function WeddingOnboarding({
-  onCreated, onConflict, initialWedding, onCancel, setupWedding, eventStep = false, onFinish, onBack, profile,
+  onCreated, onConflict, initialWedding, onCancel, setupWedding, eventStep = false, onFinish, onBack, profile, finishingSetup,
 }: {
   onCreated: (wedding: WeddingSummary) => void;
   setupWedding?: WeddingSummary;
   eventStep?: boolean;
   onBack?: () => void;
   profile?: ReactNode;
-  onFinish?: () => void;
+  onFinish?: () => Promise<void>;
+  finishingSetup?: boolean;
   onConflict?: () => void;
   initialWedding?: WeddingSummary;
   onCancel?: () => void;
@@ -264,7 +265,7 @@ export function WeddingOnboarding({
     {eventStep && setupWedding && onFinish ? <section className="onboarding-event-card" aria-labelledby="onboarding-event-title">
       <EventForm apiPath={`/weddings/${encodeURIComponent(setupWedding.id)}/events`}
         onboardingDate={setupWedding.weddingDate} defaultZone={setupWedding.timeZone}
-        onBack={onBack} onCancel={onFinish} onSaved={onFinish} />
+        onBack={onBack} onCancel={onFinish} onSaved={onFinish} finishingSetup={finishingSetup} />
     </section> : form}
   </OnboardingLayout>;
 }

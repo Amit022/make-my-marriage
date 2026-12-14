@@ -21,4 +21,5 @@ export interface PlannerSession {
   user: { id: string; email: string; displayName: string };
   canCreateWedding: boolean;
   memberships: WeddingMembership[];
+  pendingOnboardingWeddingId?: string;
 }

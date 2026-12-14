@@ -21,6 +21,7 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
   const showToast = useWorkspaceToast();
   const signIn = useEffectEvent(() => navigate("/sign-in", { replace: true }));
   const [eventWedding, setEventWedding] = useState<WeddingSummary>();
+  const [finishingSetup, setFinishingSetup] = useState(false);
   const [eventStepFailed, setEventStepFailed] = useState(false);
   const [session, setSession] = useState<PlannerSession>();
   const [sessionFailed, setSessionFailed] = useState(false);
@@ -95,11 +96,13 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
   const firstMembership = session?.memberships[0];
   const workspaceRole = session?.memberships.find((membership) => membership.weddingId === weddingId)?.role;
   const onboarding = path === "/onboarding" || path === "/onboarding/events" || path === "/onboarding/details";
-  const eventStep = path === "/onboarding/events" || (path === "/onboarding" && params.get("step") === "event");
   const revisingDetails = path === "/onboarding/details" || (path === "/onboarding" && params.get("step") === "details");
+  const explicitEventStep = path === "/onboarding/events" || (path === "/onboarding" && params.get("step") === "event");
+  const pendingSetupId = eventWedding?.id ?? session?.pendingOnboardingWeddingId;
+  const eventStep = !revisingDetails && (explicitEventStep || Boolean(pendingSetupId));
   const setupMembership = firstMembership?.role === "admin" ? firstMembership.weddingId : undefined;
-  const setupId = session?.canCreateWedding && (eventStep || revisingDetails)
-    ? eventWedding?.id ?? setupMembership
+  const setupId = onboarding && session?.canCreateWedding && (eventStep || revisingDetails)
+    ? pendingSetupId ?? setupMembership
     : undefined;
   const setupWedding = setupId && eventWedding?.id === setupId ? eventWedding : undefined;
 
@@ -112,6 +115,9 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
     return () => controller.abort();
   }, [setupId, setupWedding]);
 
+  if (path === "/account" && session?.pendingOnboardingWeddingId) {
+    return <Navigate to="/onboarding/events" replace />;
+  }
   if (session && !weddingId && firstMembership && !setupId) {
     return <Navigate to={`/weddings/${firstMembership.weddingId}${firstMembership.role === "organizer" ? "/events" : ""}`} replace />;
   }
@@ -225,20 +231,29 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
       {session && !weddingId && (setupId && !setupWedding
         ? eventStepFailed ? <main className="wedding-status">
           <p>Couldn’t load your wedding details.</p>
-          <Link className="button button-secondary" to={`/weddings/${setupId}`} replace>Go to Overview</Link>
+          <button className="button button-secondary" type="button" onClick={() => window.location.reload()}>Try again</button>
         </main> : <WeddingOnboardingSkeleton eventStep={eventStep} />
         : session.canCreateWedding
           ? (eventStep || revisingDetails) && !setupId
             ? <Navigate to="/onboarding" replace />
             : <WeddingOnboarding key={setupWedding?.id ?? "new"} setupWedding={setupWedding} eventStep={eventStep}
               profile={profileControl(false)} onBack={() => navigate("/onboarding/details", { replace: true })}
-              onFinish={setupWedding ? () => {
-                setSession({
-                  ...session,
-                  memberships: session.memberships.some(({ weddingId }) => weddingId === setupWedding.id)
-                    ? session.memberships : [...session.memberships, { weddingId: setupWedding.id, role: "admin" }],
-                });
-                navigate(`/weddings/${setupWedding.id}`, { replace: true });
+              finishingSetup={finishingSetup}
+              onFinish={setupWedding ? async () => {
+                if (finishingSetup) return;
+                setFinishingSetup(true);
+                try {
+                  await apiRequest(`/weddings/${setupWedding.id}/finish-onboarding`, {});
+                  setSession({
+                    ...session,
+                    pendingOnboardingWeddingId: undefined,
+                    memberships: session.memberships.some(({ weddingId }) => weddingId === setupWedding.id)
+                      ? session.memberships : [...session.memberships, { weddingId: setupWedding.id, role: "admin" }],
+                  });
+                  navigate(`/weddings/${setupWedding.id}`, { replace: true });
+                } finally {
+                  setFinishingSetup(false);
+                }
               } : undefined}
               onCreated={(wedding) => {
                 setEventWedding(wedding);

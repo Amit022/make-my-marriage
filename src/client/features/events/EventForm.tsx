@@ -6,9 +6,9 @@ import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { eventInstant, eventZoneLabel, localEventTime } from "./event-time.js";
 
-export function EventForm({ apiPath, defaultZone, event, onboardingDate, onBack, onCancel, onSaved, onBusy }: {
+export function EventForm({ apiPath, defaultZone, event, onboardingDate, onBack, onCancel, onSaved, onBusy, finishingSetup }: {
   apiPath: string; defaultZone: string; event?: WeddingEvent; onboardingDate?: string;
-  onBack?: () => void; onCancel: () => void; onSaved: (saved: WeddingEvent) => void; onBusy?: (busy: boolean) => void;
+  onBack?: () => void; onCancel: () => void | Promise<void>; onSaved: (saved: WeddingEvent) => void | Promise<void>; finishingSetup?: boolean; onBusy?: (busy: boolean) => void;
 }) {
   const start = event && localEventTime(event.startsAt, event.timeZone);
   const end = event?.endsAt && localEventTime(event.endsAt, event.timeZone);
@@ -17,10 +17,23 @@ export function EventForm({ apiPath, defaultZone, event, onboardingDate, onBack,
   const [eventType, setEventType] = useState<EventDetails["eventType"]>(event?.eventType ?? "custom");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [savedOnboardingEvent, setSavedOnboardingEvent] = useState<WeddingEvent>();
+  const busy = saving || Boolean(finishingSetup);
+
+  async function cancel() {
+    try { await onCancel(); }
+    catch (failure) { setError(authErrorMessage(failure)); }
+  }
 
   async function submit(submission: FormEvent<HTMLFormElement>) {
     submission.preventDefault();
-    if (saving) return;
+    if (busy) return;
+    if (savedOnboardingEvent) {
+      setError("");
+      try { await onSaved(savedOnboardingEvent); }
+      catch (failure) { setError(authErrorMessage(failure)); }
+      return;
+    }
     const values = new FormData(submission.currentTarget);
     const field = (name: string) => String(values.get(name) ?? "").trim();
     const timeZone = onboardingDate ? defaultZone : field("timeZone");
@@ -58,7 +71,8 @@ export function EventForm({ apiPath, defaultZone, event, onboardingDate, onBack,
       const saved = event
         ? await apiRequest<WeddingEvent>(`${apiPath}/${event.id}`, { ...result.data, expectedRevision: event.revision }, undefined, "PATCH")
         : await apiRequest<WeddingEvent>(apiPath, result.data);
-      onSaved(saved);
+      if (onboardingDate) setSavedOnboardingEvent(saved);
+      await onSaved(saved);
     } catch (failure) {
       setError(authErrorMessage(failure));
     } finally {
@@ -70,7 +84,7 @@ export function EventForm({ apiPath, defaultZone, event, onboardingDate, onBack,
   return (
     <form className="event-form" onSubmit={submit}>
       {onboardingDate && <header className="onboarding-card-heading">
-        <button type="button" className="button button-secondary onboarding-skip" disabled={saving} onClick={onCancel}>Skip for now</button>
+        <button type="button" className="button button-secondary onboarding-skip" disabled={busy} onClick={() => void cancel()}>Skip for now</button>
         <p className="wedding-onboarding-step-label">Step 2 of 2 · Optional</p>
         <h2 id="onboarding-event-title">Create your first event</h2>
         <p>Add one celebration to start your schedule, or skip and set up events later.</p>
@@ -79,12 +93,12 @@ export function EventForm({ apiPath, defaultZone, event, onboardingDate, onBack,
         {!event && <fieldset className="event-suggestions">
           <legend>{onboardingDate ? "Quick suggestions" : "Quick suggestions (editable)"}</legend>
           <div>
-            {eventSuggestions.map((suggestion) => <button key={suggestion.type} type="button" disabled={saving}
+            {eventSuggestions.map((suggestion) => <button key={suggestion.type} type="button" disabled={busy}
               aria-pressed={eventType === suggestion.type} onClick={() => {
                 setEventType(suggestion.type);
                 setName(suggestion.name);
               }}>{suggestion.name}</button>)}
-            {!onboardingDate && <button type="button" className="event-custom-suggestion" disabled={saving} onClick={() => {
+            {!onboardingDate && <button type="button" className="event-custom-suggestion" disabled={busy} onClick={() => {
               setEventType("custom");
               setName("");
             }}>Start from scratch</button>}
@@ -129,11 +143,11 @@ export function EventForm({ apiPath, defaultZone, event, onboardingDate, onBack,
       </div>
       <footer className="event-dialog-actions">
         {onboardingDate && onBack && <div className="onboarding-back-row">
-          <button className="button button-secondary" type="button" onClick={onBack} disabled={saving}>← Back</button>
+          <button className="button button-secondary" type="button" onClick={onBack} disabled={busy}>← Back</button>
         </div>}
-        <button className="button button-secondary" type="button" onClick={onCancel} disabled={saving}>{onboardingDate ? "Skip & create workspace" : "Cancel"}</button>
-        <button className="button button-primary" type="submit" disabled={saving} aria-busy={saving}>
-          <LoadingAction pending={saving}>{event ? "Save changes" : onboardingDate ? "Create workspace ✓" : "Create event"}</LoadingAction>
+        <button className="button button-secondary" type="button" onClick={() => void cancel()} disabled={busy}>{onboardingDate ? "Skip & create workspace" : "Cancel"}</button>
+        <button className="button button-primary" type="submit" disabled={busy} aria-busy={busy}>
+          <LoadingAction pending={busy}>{event ? "Save changes" : onboardingDate ? savedOnboardingEvent ? "Continue to Overview" : "Create workspace ✓" : "Create event"}</LoadingAction>
         </button>
       </footer>
     </form>

@@ -34,7 +34,7 @@ weddingRouter.post("/", async (req, res) => {
       if (existing) return null;
 
       const now = new Date();
-      const document = { ...input.data, _id: new ObjectId(), createdBy: user._id, createdAt: now, updatedAt: now };
+      const document = { ...input.data, _id: new ObjectId(), createdBy: user._id, createdAt: now, updatedAt: now, onboardingPending: true };
       await weddings.insertOne(document, { session: transaction });
       await memberships.insertOne({
         userId: user._id, weddingId: document._id, role: "admin", status: "active", createdAt: now,
@@ -76,6 +76,19 @@ function readWedding(dashboard: boolean): RequestHandler<{ weddingId: string }> 
 
 weddingRouter.get("/:weddingId", readWedding(false));
 weddingRouter.get("/:weddingId/dashboard", readWedding(true));
+
+weddingRouter.post("/:weddingId/finish-onboarding", async (req, res) => {
+  const user = await resolvePlanner(req);
+  if (!user) return fail(res, 401, "UNAUTHENTICATED", "Sign in to continue.");
+  if (!ObjectId.isValid(req.params.weddingId)) return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
+  const weddingId = new ObjectId(req.params.weddingId);
+  const { memberships, weddings } = await getWeddingStore();
+  const admin = await memberships.findOne({ weddingId, userId: user._id, role: "admin", status: "active" });
+  if (!admin) return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
+  const result = await weddings.updateOne({ _id: weddingId, createdBy: user._id }, { $unset: { onboardingPending: "" } });
+  if (!result.matchedCount) return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
+  res.sendStatus(204);
+});
 
 weddingRouter.patch("/:weddingId", async (req, res) => {
   const user = await resolvePlanner(req);
