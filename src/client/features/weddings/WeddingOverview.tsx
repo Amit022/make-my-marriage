@@ -197,15 +197,15 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
               <h1>Welcome back, {couple}</h1>
               <p>Here is what is coming up for your {wedding.primaryLocation} celebration and what needs your attention next.</p>
             </div>
-            <PreviewAction className="button button-secondary overview-share" icon="share">Share invitation</PreviewAction>
+            {role === "admin" && (partnerStatus === "joined"
+              ? <span className="overview-action-pill"><Icon name="check" /> Partner joined</span>
+              : <button type="button" className="button button-primary overview-share" aria-haspopup="dialog"
+                onClick={() => setInvitingPartner(true)}><Icon name="group_add" /> {partnerStatus === "pending" ? "Manage partner invite" : "Invite partner"}</button>)}
           </header>
 
+          {invitingPartner && <PartnerInviteDialog weddingId={wedding.id} pending={partnerStatus === "pending"}
+            onPendingChange={(pending) => setPartnerStatus(pending ? "pending" : "available")} onClose={() => setInvitingPartner(false)} />}
           <div className="overview-quick-actions" aria-label="Planning actions">
-            {role === "admin" && partnerStatus === "joined" && <span className="overview-action-pill"><Icon name="check" /> Partner joined</span>}
-            {role === "admin" && partnerStatus !== "joined" && <button type="button" className="overview-action-pill" aria-haspopup="dialog"
-              onClick={() => setInvitingPartner(true)}><Icon name="group_add" /> {partnerStatus === "pending" ? "Manage partner invite" : "Invite partner"}</button>}
-            {invitingPartner && <PartnerInviteDialog weddingId={wedding.id} pending={partnerStatus === "pending"}
-              onPendingChange={(pending) => setPartnerStatus(pending ? "pending" : "available")} onClose={() => setInvitingPartner(false)} />}
             {actions.map(([icon, label]) => {
               if (label === "Add guest") return <Link key={label} className="overview-action-pill" to={`${guestsPath}/new`}><Icon name={icon} /> {label}</Link>;
               const onClick = label === "Add task" ? openTask : label === "Create event" ? openEvent : undefined;
