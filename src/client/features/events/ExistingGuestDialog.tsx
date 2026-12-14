@@ -83,7 +83,7 @@ export function ExistingGuestDialog({ guestPath, eventPath, eventId, eventName, 
   return <dialog ref={dialog} className="wedding-dialog event-dialog event-guest-picker" aria-labelledby="existing-guest-title"
     onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}>
     <header className="event-dialog-header">
-      <div><h2 id="existing-guest-title">Add from guest list</h2><p>Select guests to invite to <strong>{eventName}</strong>.</p></div>
+      <div><h2 id="existing-guest-title">Add from guest list</h2><p>Select guests to invite to <strong>{eventName}</strong>. Uncheck a guest to remove them from this event.</p></div>
       <button type="button" className="event-dialog-close" aria-label="Close" disabled={saving} onClick={onClose}><Icon name="close" /></button>
     </header>
     <form className="event-form" onSubmit={save}>
@@ -98,19 +98,10 @@ export function ExistingGuestDialog({ guestPath, eventPath, eventId, eventName, 
         </div>}
         {page && page.guests.length > 0 && <div className="event-guest-picker-list">{page.guests.map((guest) => {
           const already = guest.eventIds.includes(eventId);
-          const disabled = saving || (count >= 100 && !changes[guest.id]);
-          const identity = <span><strong>{guest.displayName}</strong><small>{guest.email}</small></span>;
-          if (already) return <div key={guest.id} className="event-guest-picker-row">
-            {identity}
-            <span className="event-guest-picker-added">{changes[guest.id] ? "Removal pending" : "Already added"}</span>
-            <button type="button" className="button button-secondary event-guest-picker-remove"
-              aria-label={changes[guest.id] ? `Undo removal of ${guest.displayName}` : `Remove ${guest.displayName} from event`}
-              disabled={disabled} onClick={() => toggle(guest)}>{changes[guest.id] ? "Undo" : "Remove"}</button>
-          </div>;
           return <label key={guest.id} className="event-guest-picker-row">
-            <input type="checkbox" checked={changes[guest.id]?.add ?? false}
-              disabled={disabled} onChange={() => toggle(guest)} />
-            {identity}
+            <input type="checkbox" checked={changes[guest.id]?.add ?? already}
+              disabled={saving || (count >= 100 && !changes[guest.id])} onChange={() => toggle(guest)} />
+            <span><strong>{guest.displayName}</strong><small>{guest.email}</small></span>
           </label>;
         })}</div>}
         {page?.nextCursor && <button type="button" className="button button-secondary" disabled={loadingMore} onClick={() => void loadMore(page.nextCursor!)}>Load more</button>}
