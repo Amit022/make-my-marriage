@@ -872,7 +872,7 @@
   font-size: 12px;
 }
 .event-guest-options-items button:is(:hover, :focus-visible) { background: var(--primary-soft); color: var(--primary); }
-.event-guest-picker-list { display: grid; border: 1px solid var(--border); border-radius: 12px; }
+.event-guest-picker-list { display: grid; max-height: 390px; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; }
 .event-guest-picker .event-guest-picker-row {
   display: flex;
   align-items: center;
@@ -890,6 +890,7 @@
 .event-guest-picker-row > span { min-width: 0; overflow-wrap: anywhere; }
 .event-guest-picker-row small { display: block; }
 .event-guest-picker-added { margin-inline-start: auto; color: var(--ink-muted); font-size: 11px; }
+.event-guest-picker-remove.button { flex-shrink: 0; padding: 4px 9px; min-height: 28px; font-size: 11px; }
 .event-guest-picker-note, .event-guest-picker-count { color: var(--ink-muted); font-size: 12px; }
 .event-guest-picker-count { margin-inline-end: auto; align-self: center; }
 
