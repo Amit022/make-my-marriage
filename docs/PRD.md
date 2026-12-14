@@ -104,7 +104,7 @@ All permissions must be enforced by the server, not only by hiding controls in t
 
 ### Overview dashboard
 
-The initial Overview opens after onboarding and is available to couple admins. It shows saved wedding details and a countdown. The dashboard opens with labeled sample records to preview planning modules in development. Use **New empty workspace** to see their empty states. Sample records are display only. Organizer dashboard permissions are pending. The full dashboard will include:
+The initial Overview opens after onboarding and is available to couple admins. It shows saved wedding details and a countdown. The dashboard opens with live planning data. A labeled sample preview shows example RSVP and budget figures. Sample figures are display only. Organizer dashboard permissions are pending. The full dashboard will include:
 
 - Wedding name/date and countdown.
 - Next upcoming event.

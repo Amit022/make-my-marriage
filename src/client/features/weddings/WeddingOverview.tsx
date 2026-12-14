@@ -9,7 +9,7 @@ import { EventDialog, EventsWorkspace, type EventPage } from "../events/EventsWo
 import { eventTimeLabel, localEventTime } from "../events/event-time.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
-import type { EventList } from "../../../shared/contracts/event.js";
+import type { EventList, WeddingEventDetails } from "../../../shared/contracts/event.js";
 import { GuestWorkspace, type GuestPage } from "../guests/GuestWorkspace.js";
 import { RoleBadge } from "../../components/RoleBadge.js";
 import { Icon } from "../../components/Icon.js";
@@ -18,25 +18,29 @@ import { formatWeddingDate } from "./WeddingOnboarding.js";
 import "./wedding-overview.css";
 
 const navigation = [
-  ["dashboard", "Overview", "wedding-overview"],
-  ["event", "Events", "events"],
-  ["task_alt", "Tasks", "tasks"],
-  ["group", "Guests", "guests"],
-  ["account_balance_wallet", "Budget & Vendors", "budget"],
-  ["schedule", "Day-of Schedule", ""],
-  ["web", "Wedding Page", ""],
-  ["group_add", "Organizers", ""],
-];
+  ["Plan & coordinate", [
+    ["dashboard", "Overview", "wedding-overview"],
+    ["event", "Events", "events"],
+    ["task_alt", "Tasks", "tasks"],
+    ["schedule", "Day-of Schedule", ""],
+    ["celebration", "Rituals & Ceremonies", ""],
+    ["location_on", "Venue & Decor", ""],
+    ["table_restaurant", "Seating & Tables", ""],
+    ["bed", "Travel & Stays", ""],
+  ]],
+  ["Guests & invitations", [
+    ["group", "Guests & RSVPs", "guests"],
+    ["web", "Wedding Page", ""],
+  ]],
+  ["Finances & team", [
+    ["account_balance_wallet", "Budget & Vendors", "budget"],
+    ["group_add", "Organizers", ""],
+  ]],
+] as const;
 
 const actions = [
   ["event", "Create event"], ["add_task", "Add task"], ["person_add", "Add guest"],
   ["receipt_long", "Add expense"], ["group_add", "Invite organizer"],
-];
-
-const attention = [
-  { label: "Overdue task", date: "2 days late", title: "Confirm sound check with DJ", body: "Assigned to Arjun · Sangeet Evening", action: "Mark complete", tone: "red" },
-  { label: "Pending RSVPs", date: "36 guests", title: "36 guests haven’t replied yet", body: "Mostly out-of-town family for Wedding Ceremony", action: "Share reminder", tone: "neutral" },
-  { label: "Payment due", date: "Due Oct 12", title: "Royal Courtyard Catering", body: "₹1,85,000 second installment due", action: "Review vendor", tone: "rose" },
 ];
 
 const events = [
@@ -85,7 +89,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
 }) {
   const [partnerStatus, setPartnerStatus] = useState(wedding.partnerStatus);
   const [inviteKind, setInviteKind] = useState<"partner" | "organizer" | null>(null);
-  const [sample, setSample] = useState(true);
+  const [sample, setSample] = useState(false);
   const [dialog, setDialog] = useState<"event" | "task" | null>(null);
   const [eventBusy, setEventBusy] = useState(false);
   const [eventRevision, setEventRevision] = useState(0);
@@ -101,6 +105,46 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const tasksPath = `${workspacePath}/tasks`;
   const eventsPath = `${workspacePath}/events`;
   const overview = !guestPage && !eventPage && !taskPage;
+  const [eventList, setEventList] = useState<EventList>();
+  const [eventLoadFailed, setEventLoadFailed] = useState(false);
+  const [rsvpEvents, setRsvpEvents] = useState<WeddingEventDetails[]>();
+  const [rsvpFailed, setRsvpFailed] = useState(false);
+  const [taskCount, setTaskCount] = useState<number>();
+  const [overdueCount, setOverdueCount] = useState<number>();
+  useEffect(() => {
+    if (!overview) return;
+    const controller = new AbortController();
+    setEventLoadFailed(false);
+    setRsvpFailed(false);
+    apiRequest<EventList>(`${eventsPath}?state=upcoming&limit=3&includeTotal=true`, undefined, controller.signal)
+      .then(async (list) => {
+        if (controller.signal.aborted) return;
+        setEventList(list);
+        try {
+          const details = await Promise.all(list.events.map(({ id }) =>
+            apiRequest<WeddingEventDetails>(`${eventsPath}/${id}`, undefined, controller.signal)));
+          if (!controller.signal.aborted) setRsvpEvents(details);
+        } catch {
+          if (!controller.signal.aborted) setRsvpFailed(true);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setRsvpFailed(true);
+          setEventLoadFailed(true);
+        }
+      });
+    return () => controller.abort();
+  }, [overview, eventsPath, eventRevision]);
+  useEffect(() => {
+    if (!overview) return;
+    const controller = new AbortController();
+    apiRequest<{ total: number }>(`${tasksPath}?due=overdue`, undefined, controller.signal)
+      .then(({ total }) => { if (!controller.signal.aborted) setOverdueCount(total); })
+      .catch(() => { if (!controller.signal.aborted) setOverdueCount(undefined); });
+    return () => controller.abort();
+  }, [overview, tasksPath, taskRevision]);
+
   useEffect(() => {
     if (!overview) return;
     const controller = new AbortController();
@@ -135,38 +179,59 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const countdown = weddingCountdown(wedding.weddingDate, wedding.timeZone);
   const couple = `${wedding.brideName} & ${wedding.groomName}`;
 
+  const eventCount = eventList?.total ?? eventList?.events.length;
+  const rsvpRows = sample ? events : rsvpEvents?.map(({ id, name, rsvpCounts }) => ({
+    id, name, confirmed: rsvpCounts.attending,
+    invited: Object.values(rsvpCounts).reduce((total, count) => total + count, 0),
+    awaiting: rsvpCounts.no_response,
+  }));
+  const attending = sample ? 184 : rsvpEvents?.reduce((total, event) => total + event.rsvpCounts.attending, 0);
+  const awaiting = sample ? 36 : rsvpEvents?.reduce((total, event) => total + event.rsvpCounts.no_response, 0);
+  const invites = sample ? 220 : rsvpRows?.reduce((total, event) => total + event.invited, 0);
+  const canInvitePartner = role === "admin" && partnerStatus !== "joined";
+  const partnerAction = partnerStatus === "pending" ? "Manage partner invite" : "Invite partner";
+  const eventBadge = (event: EventList["events"][number]) => rsvpRows?.find((row) => "id" in row && row.id === event.id);
+  const readiness = sample ? 74 : invites ? Math.round((invites - (awaiting ?? invites)) / invites * 100) : undefined;
+  const guestActions = <>
+    <Link className="button button-primary" to={`${guestsPath}/new`}>Add guest</Link>
+    <Link className="button button-secondary" to={guestsPath}>Guest list</Link>
+  </>;
+
   return (
-    <div className={guestPage || eventPage || taskPage ? "overview-layout overview-layout-guests" : "overview-layout"}>
+    <div className={`overview-layout ${overview ? "overview-layout-modern" : "overview-layout-guests"}`}>
       <aside className="overview-sidebar">
-        <div className="overview-sidebar-heading">
-          <Link to="/">Make My Marriage</Link>
-          <p>{wedding.displayName}</p>
-        </div>
-        <nav aria-label="Wedding dashboard sections" className="overview-navigation">
-          {navigation.map(([icon, label, id], index) => {
-            const active = taskPage ? id === "tasks" : eventPage ? id === "events" : guestPage ? id === "guests" : index === 0;
-            const content = <><Icon name={icon} /> {label}</>;
-            if (role === "organizer" && id !== "events" && id !== "guests" && id !== "tasks") return <span key={label} className="overview-nav-soon">{content}</span>;
-            if (id === "guests" || id === "events" || id === "tasks" || index === 0) {
-              const path = id === "guests" ? guestsPath : id === "events" ? eventsPath : id === "tasks" ? tasksPath : workspacePath;
-              return <Link key={label} to={path}
-                aria-current={active ? "page" : undefined} className={active ? "overview-nav-current" : undefined}>{content}</Link>;
-            }
-            return id
-              ? <Link key={label} to={`${workspacePath}#${id}`} onClick={(event) => {
-                if (!guestPage && !eventPage && !taskPage && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-                  document.getElementById(id)?.scrollIntoView();
-                }
-              }}>{content}</Link>
-              : <span key={label} className="overview-nav-soon">{content}{label === "Organizers" && <small>Admin</small>}</span>;
-          })}
+        <div className="overview-sidebar-heading"><Link to="/">Make My Marriage</Link></div>
+        {overview && <section className="overview-wedding-card" aria-label="Wedding summary">
+          <div><strong>{couple}</strong>{countdown && <span className="overview-tag" data-tone="rose">{countdown}</span>}</div>
+          <p>{formatWeddingDate(wedding.weddingDate)} · {wedding.primaryLocation}</p>
+          {readiness !== undefined && <div className="overview-readiness">
+            <div><span>{sample ? "Sample readiness" : "RSVP reply rate"}</span><strong>{readiness}%</strong></div>
+            <progress aria-label={sample ? "Sample readiness" : "RSVP reply rate"} value={readiness} max={100} />
+          </div>}
+        </section>}
+        <nav aria-label="Wedding dashboard sections" className="overview-navigation overview-navigation-grouped">
+          {navigation.map(([group, items]) => <div className="overview-nav-group" key={group}>
+            <span className="overview-nav-label">{group}</span>
+            {items.map(([icon, label, id]) => {
+              if (label === "Organizers" && role !== "admin") return null;
+              const active = taskPage ? id === "tasks" : eventPage ? id === "events" : guestPage ? id === "guests" : id === "wedding-overview";
+              const badge = id === "events" ? eventCount : id === "tasks" && taskCount !== undefined ? `${taskCount} open`
+                : id === "guests" && invites ? `${attending}/${invites}` : label === "Organizers" ? "Admin" : undefined;
+              const content = <><Icon name={icon} /> {label}{badge !== undefined && <small>{badge}</small>}</>;
+              const href = id === "guests" ? guestsPath : id === "events" ? eventsPath : id === "tasks" ? tasksPath
+                : role !== "admin" ? undefined : id === "wedding-overview" ? workspacePath : id === "budget" ? `${workspacePath}#budget` : undefined;
+              return href ? <Link key={label} to={href} aria-current={active ? "page" : undefined}
+                className={active ? "overview-nav-current" : undefined}>{content}</Link>
+                : <span key={label} className="overview-nav-soon">{content}</span>;
+            })}
+          </div>)}
         </nav>
         <div className="overview-guest-card">
           <div>
             <h2>Guest Wedding Page</h2>
             <span className="overview-guest-dot" aria-hidden="true" />
-            <p>Guests RSVP &amp; view photos without an account.</p>
-            <PreviewAction>Share invitation link →</PreviewAction>
+            <p>Guests RSVP and view their events through their invitation link.</p>
+            <div className="overview-guest-actions">{guestActions}</div>
           </div>
         </div>
       </aside>
@@ -178,36 +243,51 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
         </div>
         <div className="overview-topbar-actions">
           <div className="overview-admin-identity">
-            <span className="overview-admin-name">{displayName}</span>
             <RoleBadge role={role} />
+            <span className="overview-admin-name">{displayName}</span>
           </div>
           {settings}
+          {overview && canInvitePartner && <button type="button" className="button button-secondary overview-create"
+            onClick={() => setInviteKind("partner")}><Icon name="share" /> {partnerAction}</button>}
           {!guestPage && !eventPage && !taskPage && <button type="button" className="button button-primary overview-create" onClick={openEvent}><Icon name="add" /> Create event</button>}
         </div>
       </header>
 
       <main className="overview-main" id="wedding-overview">
         {taskPage ? <TasksWorkspace key={wedding.id} wedding={wedding} /> : eventPage ? <EventsWorkspace wedding={wedding} page={eventPage} admin={role === "admin"} /> : guestPage ? <GuestWorkspace weddingId={wedding.id} page={guestPage} admin={role === "admin"} /> : <>
-          <header className="overview-heading">
+          <header className="overview-heading overview-hero">
             <div>
               <div className="overview-kicker">
-                <span>Wedding overview</span>
-                {(sample || countdown) && <span className="overview-countdown">{[sample && "Sample data", countdown].filter(Boolean).join(" · ")}</span>}
+                <span>Wedding command center</span>
+                {countdown && <span className="overview-countdown">{countdown}</span>}
               </div>
               <h1>Welcome back, {couple}</h1>
-              <p>Here is what is coming up for your {wedding.primaryLocation} celebration and what needs your attention next.</p>
+              <p>Plan your {wedding.primaryLocation} celebration, track guest replies, and see what needs attention.</p>
+              <div className="overview-hero-actions">
+                {canInvitePartner && <button type="button" className="button button-secondary" aria-haspopup="dialog"
+                  onClick={() => setInviteKind("partner")}><Icon name="share" /> {partnerAction}</button>}
+                <Link to={guestsPath} className="button overview-hero-secondary"><Icon name="group" /> Guest list</Link>
+              </div>
             </div>
-            {role === "admin" && (partnerStatus === "joined"
-              ? <span className="overview-action-pill"><Icon name="check" /> Partner joined</span>
-              : <button type="button" className="button button-primary overview-share" aria-haspopup="dialog"
-                onClick={() => setInviteKind("partner")}><Icon name="group_add" /> {partnerStatus === "pending" ? "Manage partner invite" : "Invite partner"}</button>)}
           </header>
+
+          <div className="overview-stats">
+            <OverviewStat label="Events scheduled" icon="event" value={eventCount === undefined ? "—" : `${eventCount} ${eventCount === 1 ? "event" : "events"}`}
+              detail="Upcoming schedule" tone="rose" />
+            <OverviewStat label="Confirmed RSVPs" icon="group" value={invites ? `${attending} / ${invites}` : "—"}
+              detail={sample ? "36 awaiting reply · Sample data" : awaiting === undefined ? "Next three events" : `${awaiting} awaiting reply · Next three events`} tone="green" />
+            <OverviewStat label="Open tasks" icon="task_alt" value={taskCount === undefined ? "—" : `${taskCount} open`}
+              detail={overdueCount === undefined ? "Tasks due next" : `${overdueCount} overdue`} tone="red" />
+            <OverviewStat label="Budget paid" icon="account_balance_wallet" value={sample ? "₹14,20,000" : "—"}
+              detail={sample ? "58% of ₹24,50,000 · Sample data" : "Vendor payments"} tone="neutral" />
+          </div>
 
           {inviteKind && <PlannerInviteDialog weddingId={wedding.id} kind={inviteKind}
             pending={inviteKind === "partner" && partnerStatus === "pending"}
             onPendingChange={inviteKind === "partner" ? () => setPartnerStatus("pending") : undefined}
             onClose={() => setInviteKind(null)} />}
           <div className="overview-quick-actions" aria-label="Planning actions">
+            <span>Quick actions:</span>
             {actions.map(([icon, label]) => {
               if (label === "Invite organizer") return role === "admin"
                 ? <button key={label} type="button" className="overview-action-pill" aria-haspopup="dialog"
@@ -218,46 +298,31 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
                 ? <button key={label} type="button" className="overview-action-pill" aria-haspopup="dialog" onClick={onClick}><Icon name={icon} /> {label}</button>
                 : <PreviewAction key={label} className="overview-action-pill" icon={icon}>{label}</PreviewAction>;
             })}
+            {canInvitePartner && <button type="button" className="overview-action-pill overview-quick-invite" aria-haspopup="dialog"
+              onClick={() => setInviteKind("partner")}><Icon name="share" /> {partnerAction}</button>}
           </div>
 
-          <section className="overview-attention" aria-labelledby="attention-title">
-            <header>
-              <h2 id="attention-title"><Icon name="notifications_active" /> Needs attention</h2>
-              <span>{sample ? "3 items" : "0 items"}</span>
-            </header>
-            {sample ? (
-              <div className="overview-attention-grid">
-                {attention.map((item) => (
-                  <article key={item.title}>
-                    <div className="overview-attention-label"><span className="overview-tag" data-tone={item.tone}>{item.label}</span><small>{item.date}</small></div>
-                    <h3>{item.title}</h3>
-                    <p>{item.body}</p>
-                    <PreviewAction>{item.action}</PreviewAction>
-                  </article>
-                ))}
-              </div>
-            ) : <p>Upcoming deadlines and reminders will appear here as you plan your wedding.</p>}
-          </section>
-
           <div className="overview-panels">
-            <UpcomingEvents wedding={wedding} path={eventsPath} revision={eventRevision} onAdd={openEvent} />
+            <UpcomingEvents wedding={wedding} path={eventsPath} result={eventList} failed={eventLoadFailed} eventBadge={eventBadge} onAdd={openEvent} />
 
-            <Panel id="guests" title="Guest RSVPs by event" subtitle={sample ? "184 confirmed · 36 awaiting reply" : "No guest responses yet"}
+            <Panel id="guests" title="Guest RSVPs by event"
+              subtitle={sample ? "184 confirmed · 36 awaiting reply · Sample data" : "Replies for the next three upcoming events"}
               action="Guest list" actionPath={guestsPath} summary="Guests reply via their invitation link" footerAction="Send reminder">
-              {sample ? <ul className="overview-rsvps">{events.map((event) => (
-                <li key={event.name}>
-                  <div><h3>{event.name}</h3><span>{event.confirmed} / {event.invited}</span></div>
-                  <div className="overview-rsvp-bar" role="progressbar" aria-label={`${event.name} sample RSVPs`}
-                    aria-valuemin={0} aria-valuemax={event.invited} aria-valuenow={event.confirmed}>
-                    <span style={{ width: `${event.confirmed / event.invited * 100}%` }} />
-                  </div>
-                </li>
-              ))}</ul> : <p>Responses will appear when guests RSVP to an event.</p>}
+              {rsvpFailed && !sample ? <p>Couldn’t load event RSVPs.</p>
+                : !rsvpRows ? <LoadingSkeleton label="Loading event RSVPs"><SkeletonBlock width="80%" /></LoadingSkeleton>
+                : rsvpRows.length ? <ul className="overview-rsvps">{rsvpRows.map((event) => (
+                  <li key={"id" in event ? event.id : event.name}>
+                    <div><h3>{"id" in event ? <Link to={`${guestsPath}?eventId=${event.id}`}>{event.name}</Link> : event.name}</h3>
+                      <span>{event.confirmed} / {event.invited}</span></div>
+                    <progress className="overview-rsvp-progress" aria-label={`${event.name} confirmed RSVPs`} value={event.confirmed} max={event.invited || 1} />
+                  </li>
+                ))}</ul> : <p>Responses will appear when guests RSVP to an event.</p>}
             </Panel>
 
-            <UpcomingTasks path={tasksPath} timeZone={wedding.timeZone} options={taskOptions} revision={taskRevision} onAdd={openTask} />
+            <UpcomingTasks path={tasksPath} timeZone={wedding.timeZone} options={taskOptions} revision={taskRevision}
+              onCount={setTaskCount} onChange={() => setTaskRevision((revision) => revision + 1)} onAdd={openTask} />
 
-            <Panel id="budget" title="Budget snapshot" subtitle="Agreed vendor costs and payments" action="Budget & vendors"
+            <Panel id="budget" title="Budget snapshot" subtitle={sample ? "Agreed vendor costs and payments · Sample data" : "Agreed vendor costs and payments"} action="Budget & vendors"
               summary={sample ? "58% of agreed budget paid" : `Wedding currency: ${wedding.currency}`} footerAction="+ Add expense">
               {sample ? (
                 <>
@@ -290,10 +355,10 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
       }} />}
 
       {!guestPage && !eventPage && !taskPage && <footer className="overview-preview-footer">
-        <span>Workspace view preview</span>
+        <span>Dashboard data</span>
         <div>
-          <button type="button" aria-pressed={sample} onClick={() => setSample(true)}>Active workspace</button>
-          <button type="button" aria-pressed={!sample} onClick={() => setSample(false)}>New empty workspace</button>
+          <button type="button" aria-pressed={sample} onClick={() => setSample(true)}>Sample RSVP & budget</button>
+          <button type="button" aria-pressed={!sample} onClick={() => setSample(false)}>Live workspace</button>
         </div>
       </footer>}
     </div>
@@ -305,18 +370,18 @@ function previewCount(shown: number, total: number, singular: string, plural: st
   return shown < total ? `Showing ${shown} of ${count}` : count;
 }
 
-function UpcomingEvents({ wedding, path, revision, onAdd }: { wedding: WeddingSummary; path: string; revision: number; onAdd: () => void }) {
-  const [result, setResult] = useState<EventList>();
-  const events = result?.events;
-  const [failed, setFailed] = useState(false);
+function OverviewStat({ label, value, detail, icon, tone }: { label: string; value: string; detail: string; icon: string; tone: string }) {
+  return <article className="overview-stat">
+    <div><span>{label}</span><span className="overview-tag" data-tone={tone}><Icon name={icon} /></span></div>
+    <strong>{value}</strong><p>{detail}</p>
+  </article>;
+}
 
-  useEffect(() => {
-    const controller = new AbortController();
-    apiRequest<EventList>(`${path}?state=upcoming&limit=3&includeTotal=true`, undefined, controller.signal)
-      .then((data) => { if (!controller.signal.aborted) { setResult(data); setFailed(false); } })
-      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
-    return () => controller.abort();
-  }, [path, revision]);
+function UpcomingEvents({ wedding, path, result, failed, eventBadge, onAdd }: {
+  wedding: WeddingSummary; path: string; result?: EventList; failed: boolean;
+  eventBadge: (event: EventList["events"][number]) => { confirmed: number; invited: number } | undefined; onAdd: () => void;
+}) {
+  const events = result?.events;
 
   return (
     <Panel id="events" title="Upcoming events" subtitle="Chronological schedule for your weekend"
@@ -328,11 +393,13 @@ function UpcomingEvents({ wedding, path, revision, onAdd }: { wedding: WeddingSu
         <ul className="overview-rows">{events.map((event) => {
           const { date } = localEventTime(event.startsAt, wedding.timeZone);
           const month = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(new Date(date));
+          const badge = eventBadge(event);
           return <li key={event.id} className="overview-event-row">
             <Link to={`${path}/${event.id}`} className="overview-event-link" aria-label={`View event: ${event.name}`}>
               <span className="overview-date"><small>{month.toUpperCase()}</small><strong>{Number(date.slice(-2))}</strong></span>
               <div><h3>{event.name}</h3>
                 <p>{eventTimeLabel(event.startsAt, wedding.timeZone)} · {event.location.name}</p></div>
+              {badge && badge.invited > 0 && <span className="overview-tag" data-tone="green">{badge.confirmed} / {badge.invited}</span>}
             </Link>
           </li>;
         })}</ul>
@@ -341,8 +408,8 @@ function UpcomingEvents({ wedding, path, revision, onAdd }: { wedding: WeddingSu
   );
 }
 
-function UpcomingTasks({ path, timeZone, options, revision, onAdd }: {
-  path: string; timeZone: string; options?: TaskOptions; revision: number; onAdd: () => void;
+function UpcomingTasks({ path, timeZone, options, revision, onCount, onChange, onAdd }: {
+  path: string; timeZone: string; options?: TaskOptions; revision: number; onCount: (count: number) => void; onChange: () => void; onAdd: () => void;
 }) {
   const [result, setResult] = useState<{ tasks: WeddingTask[]; total: number }>();
   const [failed, setFailed] = useState(false);
@@ -359,6 +426,7 @@ function UpcomingTasks({ path, timeZone, options, revision, onAdd }: {
         tasks: current.tasks.filter(({ id }) => id !== task.id),
         total: current.total - 1,
       } : current);
+      onChange();
       showToast({ tone: "success", message: "Task marked done." });
     } catch (error) {
       showToast({ tone: "error", message: authErrorMessage(error) });
@@ -370,12 +438,12 @@ function UpcomingTasks({ path, timeZone, options, revision, onAdd }: {
   useEffect(() => {
     const controller = new AbortController();
     apiRequest<{ tasks: WeddingTask[]; total: number }>(`${path}/due-next`, undefined, controller.signal)
-      .then((data) => { if (!controller.signal.aborted) { setResult(data); setFailed(false); } })
+      .then((data) => { if (!controller.signal.aborted) { setResult(data); setFailed(false); onCount(data.total); } })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, [path, revision, retry]);
+  }, [path, revision, retry, onCount]);
 
-  return <Panel id="tasks" title="Tasks due next" subtitle="Open tasks in due-date order"
+  return <Panel id="tasks" title="Tasks due next" subtitle="Check off upcoming tasks as you complete them"
     action="See all tasks" actionPath={path} summary={result ? previewCount(result.tasks.length, result.total, "open task", "open tasks") : ""}
     footerAction="+ Add task" onFooterAction={onAdd}>
     {failed ? <p>Couldn’t load tasks. <button type="button" className="overview-text-action"
@@ -389,10 +457,11 @@ function UpcomingTasks({ path, timeZone, options, revision, onAdd }: {
         return <li key={task.id}>
           <input type="checkbox" className="overview-check" checked={false} disabled={completing}
             aria-label={`Mark ${task.title} done`} onChange={() => void completeTask(task)} />
-          <div><h3>{task.title}</h3><p>{[owner ?? (task.assigneeId ? "Assigned" : "Unassigned"), event].filter(Boolean).join(" · ")}</p></div>
-          <span className="overview-tag" data-tone={overdue ? "red" : "neutral"}>
-            {due ? `${overdue ? "Overdue · " : "Due "}${due}` : taskLabels[task.status]}
-          </span>
+          <div><h3>{task.title}</h3><p>{[owner ?? (task.assigneeId ? "Assigned" : "Unassigned"), due && `Due ${due}`, event].filter(Boolean).join(" · ")}</p></div>
+          <div className="overview-task-tags">
+            {overdue && <span className="overview-tag" data-tone="red">Overdue</span>}
+            <span className="overview-tag" data-tone={task.status === "in_progress" ? "rose" : "neutral"}>{taskLabels[task.status]}</span>
+          </div>
         </li>;
       })}</ul> : <p>No open tasks yet.</p>}
   </Panel>;

@@ -187,7 +187,7 @@ Every mutation is authorized server-side. Every planning query is scoped to memb
 1. Couple registration starts a session. Returning couple members sign in.
 2. Users with an active membership open their workspace. Eligible couple accounts without a membership enter the bride and groom names, wedding title, date, place, time zone, currency, and optional description.
 3. `POST /weddings` creates the workspace and the creator’s admin membership in one transaction.
-4. The private Overview dashboard shows the wedding details and countdown alongside a labeled sample preview that can be switched to planning empty states. The client renders the examples without storing them. Its endpoint checks active admin membership for the requested wedding. Organizer dashboard access and event creation are separate features.
+4. The private Overview dashboard shows the wedding details and countdown alongside live upcoming events, task totals, and event RSVPs. A labeled sample preview illustrates RSVP and budget figures. The client renders the examples without storing them. Its endpoint checks active admin membership for the requested wedding. Organizer dashboard access and event creation are separate features.
 
 ### 8.2 Event create/update/delete
 
