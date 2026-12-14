@@ -9,9 +9,12 @@ export function App() {
   const { pathname, hash } = useLocation();
   const path = pathname.replace(/\/$/, "") || "/";
   const weddingPath = /^\/weddings\/([^/]+)(?:\/(guests)(?:\/(new))?)?$/.exec(path);
-  if (path === "/account" || path === "/onboarding" || weddingPath) {
+  const eventPath = /^\/weddings\/([^/]+)\/events(?:\/(new|[a-f\d]{24})(?:\/(edit))?)?$/i.exec(path);
+  if (path === "/account" || path === "/onboarding" || weddingPath || eventPath) {
     return <WorkspaceToasts>
-      <WeddingPage path={path} weddingId={weddingPath?.[1]}
+      <WeddingPage path={path} weddingId={weddingPath?.[1] ?? eventPath?.[1]}
+        eventPage={eventPath ? { mode: eventPath[2] === "new" ? "new" : eventPath[3] ? "edit" : eventPath[2] ? "view" : "list",
+          id: eventPath[2] === "new" ? undefined : eventPath[2] } : undefined}
         guestPage={weddingPath?.[2] ? (weddingPath[3] ? "new" : "list") : undefined} />
     </WorkspaceToasts>;
   }

@@ -33,8 +33,10 @@ interface WeddingEvent {
   weddingId: ObjectId;
   name: string;
   startsAt: Date;
+  endsAt?: Date | null;
   timeZone: string;
   location?: { name?: string | null };
+  guestNotes?: string;
   deletedAt: Date | null;
 }
 
@@ -520,7 +522,8 @@ guestRsvpRouter.post("/read", async (req, res) => {
     canChangeInvitationResponse: Boolean(grant.requiresAccount),
     ...(grant.requiresAccount ? { invitation } : {}),
     events: invitedEvents.map((event) => ({
-    ...eventSummary(event), response: byEvent.get(event._id.toHexString()) ?? "no_response",
+    ...eventSummary(event), endsAt: event.endsAt?.toISOString() ?? null, guestNotes: event.guestNotes,
+    response: byEvent.get(event._id.toHexString()) ?? "no_response",
   })) });
 });
 

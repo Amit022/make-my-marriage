@@ -42,7 +42,7 @@ type FieldErrors = Partial<Record<keyof WeddingDetails, string>>;
 export function WeddingOnboarding({
   onCreated, onConflict, initialWedding, onCancel,
 }: {
-  onCreated: (wedding: WeddingSummary) => void;
+  onCreated: (wedding: WeddingSummary, addEvent?: boolean) => void;
   onConflict?: () => void;
   initialWedding?: WeddingSummary;
   onCancel?: () => void;
@@ -135,13 +135,14 @@ export function WeddingOnboarding({
       return;
     }
 
+    const addEvent = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "add-event";
     setSaving(true);
     try {
       const wedding = id
         ? await apiRequest<WeddingSummary>(`/weddings/${encodeURIComponent(id)}`, result.data, undefined, "PATCH")
         : await apiRequest<WeddingSummary>("/weddings", result.data);
       dialog.current?.close();
-      onCreated(wedding);
+      onCreated(wedding, addEvent);
     } catch (error) {
       if (error instanceof AuthApiError && error.status === 409) onConflict?.();
       setError(error instanceof AuthApiError && error.status < 500
@@ -221,7 +222,7 @@ export function WeddingOnboarding({
         </button>
         {onCancel
           ? <button className="button button-plain" type="button" onClick={dismiss} disabled={saving}>Cancel</button>
-          : <p>You can add your first event later.</p>}
+          : <button className="button button-secondary" type="submit" value="add-event" disabled={saving}>Create workspace &amp; add event</button>}
       </div>
     </form>
   );

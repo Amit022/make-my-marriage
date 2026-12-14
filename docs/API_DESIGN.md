@@ -154,7 +154,7 @@ Admin only. Removes organizer membership and invalidates future access. `204`.
 
 ### `GET /weddings/:weddingId/events`
 
-Member read. Query `state=upcoming|past|all`, optional `from`, `to`, `limit`, `cursor`. Returns chronological events.
+Member read. Query `state=upcoming|past|all`, optional `from`, `to`, `limit`, `cursor`. Returns `{ events, nextCursor }` in chronological order. An event is past when its end time, or start time if no end is set, has passed.
 
 ### `POST /weddings/:weddingId/events`
 
@@ -179,11 +179,11 @@ Member only, wedding-scoped.
 
 ### `PATCH /weddings/:weddingId/events/:eventId`
 
-Admin/organizer. Allowlisted fields only; optional `expectedRevision`.
+Admin/organizer. Accepts the event form fields and optional `expectedRevision`. Returns `409` when another edit changed the event after the form opened.
 
 ### `DELETE /weddings/:weddingId/events/:eventId`
 
-Admin only. Require confirmation token/explicit confirmation header and record audit event. Proposed soft-delete first. Organizer receives `403 FORBIDDEN`.
+Admin only. Requires `{ "confirm": true }` after the confirmation dialog. Soft-deletes the event and records an audit entry in the same transaction. Organizer receives `403 FORBIDDEN`.
 
 ## 5. Tasks
 

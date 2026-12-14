@@ -217,7 +217,10 @@ function EventReply({ event, token }: { event: GuestRsvpPage["events"][number]; 
   return (
     <section className="guest-rsvp-card">
       <h2>{event.name}</h2>
-      <p>{date}{event.location && ` · ${event.location}`}</p>
+      <p>{date}{event.endsAt && ` – ${new Intl.DateTimeFormat("en", {
+        dateStyle: "medium", timeStyle: "short", timeZone: event.timeZone,
+      }).format(new Date(event.endsAt))}`}{event.location && ` · ${event.location}`}</p>
+      {event.guestNotes && <p>{event.guestNotes}</p>}
       <p role="status">{saved ? "Reply saved · " : ""}{labels[response]}</p>
       <div className="guest-rsvp-actions">
         <button type="button" className="button button-primary" disabled={saving} aria-pressed={response === "attending"}

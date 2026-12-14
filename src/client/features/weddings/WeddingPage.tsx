@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import type { PlannerSession } from "../../../shared/contracts/auth.js";
-import type { WeddingSummary } from "../../../shared/contracts/wedding.js";
+import type { WeddingMembership, WeddingSummary } from "../../../shared/contracts/wedding.js";
 import { apiRequest, AuthApiError, authErrorMessage, authRequest } from "../auth/auth-api.js";
+import type { EventPage } from "../events/EventsWorkspace.js";
 import type { GuestPage } from "../guests/GuestWorkspace.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { RoleBadge } from "../../components/RoleBadge.js";
@@ -14,7 +15,7 @@ import { WeddingOverview } from "./WeddingOverview.js";
 import { WeddingOnboardingSkeleton, WeddingWorkspaceSkeleton } from "./WeddingLoading.js";
 import "./weddings.css";
 
-export function WeddingPage({ path, weddingId, guestPage }: { path: string; weddingId?: string; guestPage?: GuestPage }) {
+export function WeddingPage({ path, weddingId, guestPage, eventPage }: { path: string; weddingId?: string; guestPage?: GuestPage; eventPage?: EventPage }) {
   const navigate = useNavigate();
   const showToast = useWorkspaceToast();
   const signIn = useEffectEvent(() => navigate("/sign-in", { replace: true }));
@@ -74,7 +75,7 @@ export function WeddingPage({ path, weddingId, guestPage }: { path: string; wedd
   const firstMembership = session?.memberships[0];
   const workspaceRole = session?.memberships.find((membership) => membership.weddingId === weddingId)?.role;
   if (session && !weddingId && firstMembership) {
-    return <Navigate to={`/weddings/${firstMembership.weddingId}`} replace />;
+    return <Navigate to={`/weddings/${firstMembership.weddingId}${firstMembership.role === "organizer" ? "/events" : ""}`} replace />;
   }
   if (session?.canCreateWedding && path === "/account") return <Navigate to="/onboarding" replace />;
   if (!session && !sessionFailed && weddingId) return <WeddingWorkspaceSkeleton guests={Boolean(guestPage)} />;
@@ -129,7 +130,7 @@ export function WeddingPage({ path, weddingId, guestPage }: { path: string; wedd
     };
     return (
       <>
-        <WeddingDashboard key={weddingId} weddingId={weddingId} guestPage={guestPage}
+        <WeddingDashboard key={weddingId} weddingId={weddingId} guestPage={guestPage} eventPage={eventPage} role={workspaceRole}
           editing={editing && workspaceRole === "admin"} onCloseEditor={closeEditor}
           profile={profileControl(false)} settings={profileControl(true)} displayName={session.user.displayName} />
         {editingProfile && <EditProfileDialog displayName={session.user.displayName} onClose={closeProfile} onSaved={(user) => {
@@ -160,18 +161,20 @@ export function WeddingPage({ path, weddingId, guestPage }: { path: string; wedd
         </main>
       )}
       {session && !weddingId && (session.canCreateWedding
-        ? <WeddingOnboarding onCreated={(wedding) => {
+        ? <WeddingOnboarding onCreated={(wedding, addEvent) => {
           setSession({ ...session, memberships: [{ weddingId: wedding.id, role: "admin" }] });
-          navigate(`/weddings/${wedding.id}`, { replace: true });
+          navigate(`/weddings/${wedding.id}${addEvent ? "/events/new" : ""}`, { replace: true });
         }} onConflict={refreshSession} />
         : <main className="wedding-status"><h1>Your planner account</h1><p>Open your wedding invitation to join a workspace.</p></main>)}
     </div>
   );
 }
 
-function WeddingDashboard({ weddingId, editing, onCloseEditor, profile, settings, displayName, guestPage }: {
+function WeddingDashboard({ weddingId, editing, onCloseEditor, profile, settings, displayName, guestPage, eventPage, role }: {
   weddingId: string;
   guestPage?: GuestPage;
+  eventPage?: EventPage;
+  role?: WeddingMembership["role"];
   editing: boolean;
   profile: ReactNode;
   settings: ReactNode;
@@ -192,8 +195,11 @@ function WeddingDashboard({ weddingId, editing, onCloseEditor, profile, settings
 
   useEffect(() => {
     const controller = new AbortController();
-    apiRequest<{ wedding: WeddingSummary }>(`/weddings/${encodeURIComponent(weddingId)}/dashboard`, undefined, controller.signal)
-      .then(({ wedding }) => { if (!controller.signal.aborted) setWedding(wedding); })
+    const path = `/weddings/${encodeURIComponent(weddingId)}`;
+    const request = role === "organizer"
+      ? apiRequest<WeddingSummary>(path, undefined, controller.signal)
+      : apiRequest<{ wedding: WeddingSummary }>(`${path}/dashboard`, undefined, controller.signal).then(({ wedding }) => wedding);
+    request.then((wedding) => { if (!controller.signal.aborted) setWedding(wedding); })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         if (error instanceof AuthApiError && error.status === 401) {
@@ -207,7 +213,7 @@ function WeddingDashboard({ weddingId, editing, onCloseEditor, profile, settings
         showToast({ tone: "error", message, retry: denied ? undefined : retry });
       });
     return () => controller.abort();
-  }, [attempt, weddingId, showToast, retry]);
+  }, [attempt, weddingId, role, showToast, retry]);
 
   if (!wedding) {
     if (!error) return <WeddingWorkspaceSkeleton guests={Boolean(guestPage)} />;
@@ -221,9 +227,11 @@ function WeddingDashboard({ weddingId, editing, onCloseEditor, profile, settings
     );
   }
 
+  if (role === "organizer" && !eventPage) return <Navigate to={`/weddings/${weddingId}/events`} replace />;
+
   return (
     <>
-      <WeddingOverview wedding={wedding} settings={settings} displayName={displayName} guestPage={guestPage} />
+      <WeddingOverview wedding={wedding} settings={settings} displayName={displayName} guestPage={guestPage} eventPage={eventPage} role={role ?? "admin"} />
       {editing && <WeddingOnboarding initialWedding={wedding} onCancel={onCloseEditor} onCreated={(updated) => {
         setWedding(updated);
         onCloseEditor();

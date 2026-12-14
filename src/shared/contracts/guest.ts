@@ -74,7 +74,7 @@ export interface GuestInvitationDetails {
 export interface GuestRsvpPage {
   weddingName: string;
   guestName: string;
-  events: (GuestEvent & { response: GuestResponseStatus })[];
+  events: (GuestEvent & { response: GuestResponseStatus; endsAt?: string | null; guestNotes?: string })[];
 }
 
 export const guestSignupRequest = rsvpLinkRequest.extend({ password: z.string().min(1) }).strict();

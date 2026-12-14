@@ -1,9 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { EventsWorkspace, type EventPage } from "../events/EventsWorkspace.js";
+import { eventTimeLabel, localEventTime } from "../events/event-time.js";
+import { apiRequest } from "../auth/auth-api.js";
+import { LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
+import type { EventList, WeddingEvent } from "../../../shared/contracts/event.js";
 import { GuestWorkspace, type GuestPage } from "../guests/GuestWorkspace.js";
 import { RoleBadge } from "../../components/RoleBadge.js";
 import { Icon } from "../../components/Icon.js";
-import type { WeddingSummary } from "../../../shared/contracts/wedding.js";
+import type { WeddingMembership, WeddingSummary } from "../../../shared/contracts/wedding.js";
 import { formatWeddingDate } from "./WeddingOnboarding.js";
 import "./wedding-overview.css";
 
@@ -59,8 +64,8 @@ function PreviewAction({ children, className, icon }: { children: ReactNode; cla
   </button>;
 }
 
-function Panel({ id, title, subtitle, action, actionPath, summary, footerAction, children }: {
-  id: string; title: string; subtitle: string; action: string; actionPath?: string; summary: string; footerAction: string; children: ReactNode;
+function Panel({ id, title, subtitle, action, actionPath, summary, footerAction, footerPath, children }: {
+  id: string; title: string; subtitle: string; action: string; actionPath?: string; summary: string; footerAction: string; footerPath?: string; children: ReactNode;
 }) {
   return (
     <section className="overview-panel" id={id} aria-labelledby={`${id}-title`}>
@@ -72,26 +77,27 @@ function Panel({ id, title, subtitle, action, actionPath, summary, footerAction,
         <p>{subtitle}</p>
       </header>
       <div className="overview-panel-body">{children}</div>
-      <footer className="overview-panel-footer"><span>{summary}</span><PreviewAction>{footerAction}</PreviewAction></footer>
+      <footer className="overview-panel-footer"><span>{summary}</span>{footerPath ? <Link className="overview-text-action" to={footerPath}>{footerAction}</Link> : <PreviewAction>{footerAction}</PreviewAction>}</footer>
     </section>
   );
 }
 
-export function WeddingOverview({ wedding, settings, displayName, guestPage }: {
-  wedding: WeddingSummary; settings: ReactNode; displayName: string; guestPage?: GuestPage;
+export function WeddingOverview({ wedding, settings, displayName, guestPage, eventPage, role }: {
+  wedding: WeddingSummary; settings: ReactNode; displayName: string; guestPage?: GuestPage; eventPage?: EventPage; role: WeddingMembership["role"];
 }) {
   const [sample, setSample] = useState(true);
   const { hash } = useLocation();
   useEffect(() => {
-    if (!guestPage && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
-  }, [guestPage, hash]);
+    if (!guestPage && !eventPage && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [guestPage, eventPage, hash]);
   const workspacePath = `/weddings/${encodeURIComponent(wedding.id)}`;
   const guestsPath = `${workspacePath}/guests`;
+  const eventsPath = `${workspacePath}/events`;
   const countdown = weddingCountdown(wedding.weddingDate, wedding.timeZone);
   const couple = `${wedding.brideName} & ${wedding.groomName}`;
 
   return (
-    <div className={guestPage ? "overview-layout overview-layout-guests" : "overview-layout"}>
+    <div className={guestPage || eventPage ? "overview-layout overview-layout-guests" : "overview-layout"}>
       <aside className="overview-sidebar">
         <div className="overview-sidebar-heading">
           <Link to="/">Make My Marriage</Link>
@@ -99,15 +105,17 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage }: {
         </div>
         <nav aria-label="Wedding dashboard sections" className="overview-navigation">
           {navigation.map(([icon, label, id], index) => {
-            const active = guestPage ? id === "guests" : index === 0;
+            const active = eventPage ? id === "events" : guestPage ? id === "guests" : index === 0;
             const content = <><Icon name={icon} /> {label}</>;
-            if (id === "guests" || index === 0) {
-              return <Link key={label} to={id === "guests" ? guestsPath : workspacePath}
+            if (role === "organizer" && id !== "events") return <span key={label} className="overview-nav-soon">{content}</span>;
+            if (id === "guests" || id === "events" || index === 0) {
+              const path = id === "guests" ? guestsPath : id === "events" ? eventsPath : workspacePath;
+              return <Link key={label} to={path}
                 aria-current={active ? "page" : undefined} className={active ? "overview-nav-current" : undefined}>{content}</Link>;
             }
             return id
               ? <Link key={label} to={`${workspacePath}#${id}`} onClick={(event) => {
-                if (!guestPage && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                if (!guestPage && !eventPage && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
                   document.getElementById(id)?.scrollIntoView();
                 }
               }}>{content}</Link>
@@ -132,15 +140,15 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage }: {
         <div className="overview-topbar-actions">
           <div className="overview-admin-identity">
             <span className="overview-admin-name">{displayName}</span>
-            <RoleBadge role="admin" />
+            <RoleBadge role={role} />
           </div>
           {settings}
-          {!guestPage && <PreviewAction className="button button-primary overview-create" icon="add">Create event</PreviewAction>}
+          {!guestPage && !eventPage && <Link className="button button-primary overview-create" to={`${eventsPath}/new`}><Icon name="add" /> Create event</Link>}
         </div>
       </header>
 
       <main className="overview-main" id="wedding-overview">
-        {guestPage ? <GuestWorkspace weddingId={wedding.id} page={guestPage} /> : <>
+        {eventPage ? <EventsWorkspace wedding={wedding} page={eventPage} admin={role === "admin"} /> : guestPage ? <GuestWorkspace weddingId={wedding.id} page={guestPage} /> : <>
           <header className="overview-heading">
             <div>
               <div className="overview-kicker">
@@ -154,8 +162,8 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage }: {
           </header>
 
           <div className="overview-quick-actions" aria-label="Planning actions">
-            {actions.map(([icon, label]) => label === "Add guest"
-              ? <Link key={label} className="overview-action-pill" to={`${guestsPath}/new`}><Icon name={icon} /> {label}</Link>
+            {actions.map(([icon, label]) => label === "Add guest" || label === "Create event"
+              ? <Link key={label} className="overview-action-pill" to={`${label === "Add guest" ? guestsPath : eventsPath}/new`}><Icon name={icon} /> {label}</Link>
               : <PreviewAction key={label} className="overview-action-pill" icon={icon}>{label}</PreviewAction>)}
           </div>
 
@@ -179,16 +187,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage }: {
           </section>
 
           <div className="overview-panels">
-            <Panel id="events" title="Upcoming events" subtitle="Chronological schedule for your weekend" action="See all events"
-              summary={sample ? "3 events scheduled across 2 days" : "No events scheduled"} footerAction="+ Add event">
-              {sample ? <ul className="overview-rows">{events.map((event) => (
-                <li key={event.name}>
-                  <span className="overview-date"><small>NOV</small><strong>{event.date}</strong></span>
-                  <div><h3>{event.name}</h3><p>{event.time} · {event.place}</p></div>
-                  <span className="overview-tag" data-tone={event.tone}>{event.label}</span>
-                </li>
-              ))}</ul> : <p>Event creation is coming soon.</p>}
-            </Panel>
+            <UpcomingEvents wedding={wedding} path={eventsPath} />
 
             <Panel id="guests" title="Guest RSVPs by event" subtitle={sample ? "184 confirmed · 36 awaiting reply" : "No guest responses yet"}
               action="Guest list" actionPath={guestsPath} summary="Guests reply via their invitation link" footerAction="Send reminder">
@@ -233,7 +232,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage }: {
         </>}
       </main>
 
-      {!guestPage && <footer className="overview-preview-footer">
+      {!guestPage && !eventPage && <footer className="overview-preview-footer">
         <span>Workspace view preview</span>
         <div>
           <button type="button" aria-pressed={sample} onClick={() => setSample(true)}>Active workspace</button>
@@ -241,5 +240,38 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage }: {
         </div>
       </footer>}
     </div>
+  );
+}
+
+function UpcomingEvents({ wedding, path }: { wedding: WeddingSummary; path: string }) {
+  const [events, setEvents] = useState<WeddingEvent[]>();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest<EventList>(`${path}?state=upcoming&limit=3`, undefined, controller.signal)
+      .then(({ events }) => { if (!controller.signal.aborted) setEvents(events); })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [path]);
+
+  return (
+    <Panel id="events" title="Upcoming events" subtitle="Chronological schedule for your weekend"
+      action="See all events" actionPath={path} summary={events?.length ? "Next events on your schedule" : ""}
+      footerAction="+ Add event" footerPath={`${path}/new`}>
+      {failed ? <p>Couldn’t load upcoming events.</p> : !events ? (
+        <LoadingSkeleton label="Loading upcoming events"><SkeletonBlock width="65%" /></LoadingSkeleton>
+      ) : events.length ? (
+        <ul className="overview-rows">{events.map((event) => {
+          const { date } = localEventTime(event.startsAt, wedding.timeZone);
+          const month = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(new Date(date));
+          return <li key={event.id}>
+            <span className="overview-date"><small>{month.toUpperCase()}</small><strong>{Number(date.slice(-2))}</strong></span>
+            <div><h3><Link to={`${path}/${event.id}`}>{event.name}</Link></h3>
+              <p>{eventTimeLabel(event.startsAt, wedding.timeZone)} · {event.location.name}</p></div>
+          </li>;
+        })}</ul>
+      ) : <p>No upcoming events yet.</p>}
+    </Panel>
   );
 }
