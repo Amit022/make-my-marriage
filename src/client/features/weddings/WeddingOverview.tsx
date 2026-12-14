@@ -43,11 +43,21 @@ const actions = [
   ["receipt_long", "Add expense"], ["group_add", "Invite organizer"],
 ];
 
-const events = [
-  { name: "Mehendi Courtyard", date: 14, time: "2:00 PM", place: "Lakeview Lawn", label: "142 / 160", tone: "green", invited: 160, confirmed: 142 },
-  { name: "Sangeet Evening", date: 14, time: "7:30 PM", place: "Darbar Hall", label: "168 / 200", tone: "neutral", invited: 200, confirmed: 168 },
-  { name: "Wedding Ceremony", date: 15, time: "11:00 AM", place: "Courtyard Pavilion", label: "Live ready", tone: "rose", invited: 220, confirmed: 184 },
+const sampleEvents = [
+  { name: "Mehendi", day: 14, time: "2:00 PM", place: "Lakeview Lawn", label: "142 / 160", tone: "green", invited: 160, confirmed: 142 },
+  { name: "Sangeet", day: 14, time: "7:30 PM", place: "Darbar Hall", label: "168 / 200", tone: "neutral", invited: 200, confirmed: 168 },
+  { name: "Wedding Ceremony", day: 15, time: "11:00 AM", place: "Courtyard Pavilion", label: "Live ready", tone: "rose", invited: 220, confirmed: 184 },
 ];
+const sampleTasks = [
+  { title: "Confirm DJ sound check", owner: "Arjun", due: 10, status: "In progress", overdue: true },
+  { title: "Finalize seating plan", owner: "Ananya", due: 12, status: "To do" },
+  { title: "Share the wedding itinerary", owner: "Meera", due: 11, status: "Done" },
+];
+const sampleNavBadges: Record<string, string> = {
+  Events: "4", Tasks: "3 open", "Day-of Schedule": "6 cues", "Rituals & Ceremonies": "8",
+  "Venue & Decor": "3", "Seating & Tables": "18", "Travel & Stays": "24",
+  "Guests & RSVPs": "184/220", "Wedding Page": "Live", "Budget & Vendors": "58%", Organizers: "Admin",
+};
 
 function weddingCountdown(weddingDate: string, timeZone: string) {
   const fields = new Intl.DateTimeFormat("en", {
@@ -89,14 +99,14 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
 }) {
   const [partnerStatus, setPartnerStatus] = useState(wedding.partnerStatus);
   const [inviteKind, setInviteKind] = useState<"partner" | "organizer" | null>(null);
-  const [sample, setSample] = useState(false);
+  const { hash, search } = useLocation();
+  const [sample, setSample] = useState(() => new URLSearchParams(search).get("preview") === "sample");
   const [dialog, setDialog] = useState<"event" | "task" | null>(null);
   const [eventBusy, setEventBusy] = useState(false);
   const [eventRevision, setEventRevision] = useState(0);
   const [taskRevision, setTaskRevision] = useState(0);
   const [taskOptions, setTaskOptions] = useState<TaskOptions>();
   const showToast = useWorkspaceToast();
-  const { hash } = useLocation();
   useEffect(() => {
     if (!guestPage && !eventPage && !taskPage && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
   }, [guestPage, eventPage, taskPage, hash]);
@@ -176,11 +186,14 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const openEvent = () => setDialog("event");
   const openTask = () => setDialog("task");
   const closeDialog = () => setDialog(null);
-  const countdown = weddingCountdown(wedding.weddingDate, wedding.timeZone);
-  const couple = `${wedding.brideName} & ${wedding.groomName}`;
+  const countdown = sample ? "42 days to go" : weddingCountdown(wedding.weddingDate, wedding.timeZone);
+  const couple = sample ? "Ananya & Rohan" : [wedding.brideName, wedding.groomName]
+    .map((name) => name.trim().split(/\s+/, 1)[0])
+    .filter(Boolean)
+    .join(" & ");
 
-  const eventCount = eventList?.total ?? eventList?.events.length;
-  const rsvpRows = sample ? events : rsvpEvents?.map(({ id, name, rsvpCounts }) => ({
+  const eventCount = sample ? 4 : eventList?.total ?? eventList?.events.length;
+  const rsvpRows = sample ? sampleEvents : rsvpEvents?.map(({ id, name, rsvpCounts }) => ({
     id, name, confirmed: rsvpCounts.attending,
     invited: Object.values(rsvpCounts).reduce((total, count) => total + count, 0),
     awaiting: rsvpCounts.no_response,
@@ -193,8 +206,8 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const eventBadge = (event: EventList["events"][number]) => rsvpRows?.find((row) => "id" in row && row.id === event.id);
   const readiness = sample ? 74 : invites ? Math.round((invites - (awaiting ?? invites)) / invites * 100) : undefined;
   const guestActions = <>
-    <Link className="button button-primary" to={`${guestsPath}/new`}>Add guest</Link>
-    <Link className="button button-secondary" to={guestsPath}>Guest list</Link>
+    <Link className="button button-primary" to={sample ? guestsPath : `${guestsPath}/new`}>{sample ? "Share link" : "Add guest"}</Link>
+    {sample ? <PreviewAction className="button button-secondary">Preview</PreviewAction> : <Link className="button button-secondary" to={guestsPath}>Guest list</Link>}
   </>;
 
   return (
@@ -202,11 +215,11 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
       <aside className="overview-sidebar">
         <div className="overview-sidebar-heading"><Link to="/">Make My Marriage</Link></div>
         {overview && <section className="overview-wedding-card" aria-label="Wedding summary">
-          <div><strong>{couple}</strong>{countdown && <span className="overview-tag" data-tone="rose">{countdown}</span>}</div>
-          <p>{formatWeddingDate(wedding.weddingDate)} · {wedding.primaryLocation}</p>
+          <div><strong>{couple}</strong>{countdown && <span className="overview-tag" data-tone="rose">{countdown.replace(/ days? to go$/, "d left")}</span>}</div>
+          <p>{sample ? "14–16 Nov 2027 · Udaipur" : `${formatWeddingDate(wedding.weddingDate)} · ${wedding.primaryLocation}`}</p>
           {readiness !== undefined && <div className="overview-readiness">
-            <div><span>{sample ? "Sample readiness" : "RSVP reply rate"}</span><strong>{readiness}%</strong></div>
-            <progress aria-label={sample ? "Sample readiness" : "RSVP reply rate"} value={readiness} max={100} />
+            <div><span>{sample ? "Readiness" : "RSVP reply rate"}</span><strong>{readiness}%</strong></div>
+            <progress aria-label={sample ? "Readiness" : "RSVP reply rate"} value={readiness} max={100} />
           </div>}
         </section>}
         <nav aria-label="Wedding dashboard sections" className="overview-navigation overview-navigation-grouped">
@@ -215,9 +228,9 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             {items.map(([icon, label, id]) => {
               if (label === "Organizers" && role !== "admin") return null;
               const active = taskPage ? id === "tasks" : eventPage ? id === "events" : guestPage ? id === "guests" : id === "wedding-overview";
-              const badge = id === "events" ? eventCount : id === "tasks" && taskCount !== undefined ? `${taskCount} open`
+              const badge = sample ? sampleNavBadges[label] : id === "events" ? eventCount : id === "tasks" && taskCount !== undefined ? `${taskCount} open`
                 : id === "guests" && invites ? `${attending}/${invites}` : label === "Organizers" ? "Admin" : undefined;
-              const content = <><Icon name={icon} /> {label}{badge !== undefined && <small>{badge}</small>}</>;
+              const content = <><Icon name={icon} /> {label}{badge !== undefined && <small data-section={id || label}>{badge}</small>}</>;
               const href = id === "guests" ? guestsPath : id === "events" ? eventsPath : id === "tasks" ? tasksPath
                 : role !== "admin" ? undefined : id === "wedding-overview" ? workspacePath : id === "budget" ? `${workspacePath}#budget` : undefined;
               return href ? <Link key={label} to={href} aria-current={active ? "page" : undefined}
@@ -230,7 +243,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
           <div>
             <h2>Guest Wedding Page</h2>
             <span className="overview-guest-dot" aria-hidden="true" />
-            <p>Guests RSVP and view their events through their invitation link.</p>
+            <p>Guests RSVP &amp; view event details {sample ? "without an account." : "through their invitation link."}</p>
             <div className="overview-guest-actions">{guestActions}</div>
           </div>
         </div>
@@ -239,15 +252,16 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
       <header className="overview-topbar">
         <div className="overview-topbar-details">
           <strong>{couple}</strong>
-          <span><time dateTime={wedding.weddingDate}>{formatWeddingDate(wedding.weddingDate)}</time> · {wedding.primaryLocation}</span>
+          <span>{sample ? "Nov 14–16, 2027 · Udaipur" : <><time dateTime={wedding.weddingDate}>{formatWeddingDate(wedding.weddingDate)}</time> · {wedding.primaryLocation}</>}</span>
         </div>
         <div className="overview-topbar-actions">
           <div className="overview-admin-identity">
             <RoleBadge role={role} />
             <span className="overview-admin-name">{displayName}</span>
           </div>
-          {settings}
-          {overview && canInvitePartner && <button type="button" className="button button-secondary overview-create"
+          {!sample && settings}
+          {overview && <Link className="button button-secondary overview-create" to={guestsPath}><Icon name="share" /> {sample ? "Share invitation" : "Guest invitations"}</Link>}
+          {overview && !sample && canInvitePartner && <button type="button" className="button button-secondary overview-create"
             onClick={() => setInviteKind("partner")}><Icon name="share" /> {partnerAction}</button>}
           {!guestPage && !eventPage && !taskPage && <button type="button" className="button button-primary overview-create" onClick={openEvent}><Icon name="add" /> Create event</button>}
         </div>
@@ -262,24 +276,26 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
                 {countdown && <span className="overview-countdown">{countdown}</span>}
               </div>
               <h1>Welcome back, {couple}</h1>
-              <p>Plan your {wedding.primaryLocation} celebration, track guest replies, and see what needs attention.</p>
+              <p>{sample ? "Your Udaipur celebration is 74% ready. 184 guests have confirmed, and 3 tasks need attention this week."
+                : eventCount !== undefined && attending !== undefined && taskCount !== undefined
+                  ? `Your ${wedding.primaryLocation} celebration has ${eventCount} upcoming events. ${attending} event RSVPs are confirmed, and ${taskCount} tasks are open.`
+                  : `See what’s coming up for your ${wedding.primaryLocation} celebration.`}</p>
               <div className="overview-hero-actions">
-                {canInvitePartner && <button type="button" className="button button-secondary" aria-haspopup="dialog"
-                  onClick={() => setInviteKind("partner")}><Icon name="share" /> {partnerAction}</button>}
-                <Link to={guestsPath} className="button overview-hero-secondary"><Icon name="group" /> Guest list</Link>
+                <Link to={guestsPath} className="button button-secondary"><Icon name="share" /> {sample ? "Share invitation" : "Guest invitations"}</Link>
+                {sample && <PreviewAction className="button overview-hero-secondary">Preview guest page <Icon name="open_in_new" /></PreviewAction>}
               </div>
             </div>
           </header>
 
           <div className="overview-stats">
             <OverviewStat label="Events scheduled" icon="event" value={eventCount === undefined ? "—" : `${eventCount} ${eventCount === 1 ? "event" : "events"}`}
-              detail="Upcoming schedule" tone="rose" />
-            <OverviewStat label="Confirmed RSVPs" icon="group" value={invites ? `${attending} / ${invites}` : "—"}
-              detail={sample ? "36 awaiting reply · Sample data" : awaiting === undefined ? "Next three events" : `${awaiting} awaiting reply · Next three events`} tone="green" />
-            <OverviewStat label="Open tasks" icon="task_alt" value={taskCount === undefined ? "—" : `${taskCount} open`}
-              detail={overdueCount === undefined ? "Tasks due next" : `${overdueCount} overdue`} tone="red" />
+              detail={sample ? "Across 3 days · Nov 14–16" : "Upcoming schedule"} tone="rose" />
+            <OverviewStat label={sample ? "Confirmed guests" : "Confirmed RSVPs"} icon="group" value={invites ? `${attending} / ${invites}` : "—"}
+              detail={sample ? "36 awaiting reply" : awaiting === undefined ? "Next three events" : `${awaiting} awaiting reply · Next three events`} tone="green" />
+            <OverviewStat label="Open tasks" icon="task_alt" value={sample ? "3 open" : taskCount === undefined ? "—" : `${taskCount} open`}
+              detail={sample ? "1 overdue · Confirm DJ sound check" : overdueCount === undefined ? "Tasks due next" : `${overdueCount} overdue`} tone="red" />
             <OverviewStat label="Budget paid" icon="account_balance_wallet" value={sample ? "₹14,20,000" : "—"}
-              detail={sample ? "58% of ₹24,50,000 · Sample data" : "Vendor payments"} tone="neutral" />
+              detail={sample ? "58% of ₹24,50,000 agreed" : "Vendor payments"} tone="neutral" />
           </div>
 
           {inviteKind && <PlannerInviteDialog weddingId={wedding.id} kind={inviteKind}
@@ -298,15 +314,23 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
                 ? <button key={label} type="button" className="overview-action-pill" aria-haspopup="dialog" onClick={onClick}><Icon name={icon} /> {label}</button>
                 : <PreviewAction key={label} className="overview-action-pill" icon={icon}>{label}</PreviewAction>;
             })}
-            {canInvitePartner && <button type="button" className="overview-action-pill overview-quick-invite" aria-haspopup="dialog"
-              onClick={() => setInviteKind("partner")}><Icon name="share" /> {partnerAction}</button>}
+            <Link to={guestsPath} className="overview-action-pill overview-quick-invite"><Icon name="share" /> {sample ? "Share invitation" : "Guest invitations"}</Link>
           </div>
 
           <div className="overview-panels">
-            <UpcomingEvents wedding={wedding} path={eventsPath} result={eventList} failed={eventLoadFailed} eventBadge={eventBadge} onAdd={openEvent} />
+            {sample ? <Panel id="events" title="Upcoming events" subtitle="Chronological schedule for your weekend"
+              action="See all events" actionPath={eventsPath} summary="4 events scheduled across 3 days" footerAction="+ Add event" onFooterAction={openEvent}>
+              <ul className="overview-rows">{sampleEvents.map((event) => <li className="overview-event-row" key={event.name}>
+                <div className="overview-event-link">
+                  <span className="overview-date"><small>NOV</small><strong>{event.day}</strong></span>
+                  <div><h3>{event.name}</h3><p>{event.time} · {event.place}</p></div>
+                  <span className="overview-tag" data-tone={event.tone}>{event.label}</span>
+                </div>
+              </li>)}</ul>
+            </Panel> : <UpcomingEvents wedding={wedding} path={eventsPath} result={eventList} failed={eventLoadFailed} eventBadge={eventBadge} onAdd={openEvent} />}
 
             <Panel id="guests" title="Guest RSVPs by event"
-              subtitle={sample ? "184 confirmed · 36 awaiting reply · Sample data" : "Replies for the next three upcoming events"}
+              subtitle={sample ? "184 confirmed · 36 awaiting reply" : "Replies for the next three upcoming events"}
               action="Guest list" actionPath={guestsPath} summary="Guests reply via their invitation link" footerAction="Send reminder">
               {rsvpFailed && !sample ? <p>Couldn’t load event RSVPs.</p>
                 : !rsvpRows ? <LoadingSkeleton label="Loading event RSVPs"><SkeletonBlock width="80%" /></LoadingSkeleton>
@@ -319,10 +343,20 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
                 ))}</ul> : <p>Responses will appear when guests RSVP to an event.</p>}
             </Panel>
 
-            <UpcomingTasks path={tasksPath} timeZone={wedding.timeZone} options={taskOptions} revision={taskRevision}
-              onCount={setTaskCount} onChange={() => setTaskRevision((revision) => revision + 1)} onAdd={openTask} />
+            {sample ? <Panel id="tasks" title="Tasks due next" subtitle="Check off items or assign to an organizer"
+              action="See all tasks" actionPath={tasksPath} summary="3 open · 1 done" footerAction="+ Add task" onFooterAction={openTask}>
+              <ul className="overview-rows overview-task-rows">{sampleTasks.map((task) => <li key={task.title}>
+                <input type="checkbox" className="overview-check" checked={task.status === "Done"} disabled aria-label={task.title} />
+                <div><h3>{task.status === "Done" ? <s>{task.title}</s> : task.title}</h3><p>{task.owner} · Due {task.due} Nov 2027</p></div>
+                <div className="overview-task-tags">
+                  {task.overdue && <span className="overview-tag" data-tone="red">Overdue</span>}
+                  <span className="overview-tag" data-tone={task.status === "Done" ? "green" : task.overdue ? "rose" : "neutral"}>{task.status}</span>
+                </div>
+              </li>)}</ul>
+            </Panel> : <UpcomingTasks path={tasksPath} timeZone={wedding.timeZone} options={taskOptions} revision={taskRevision}
+              onCount={setTaskCount} onChange={() => setTaskRevision((revision) => revision + 1)} onAdd={openTask} />}
 
-            <Panel id="budget" title="Budget snapshot" subtitle={sample ? "Agreed vendor costs and payments · Sample data" : "Agreed vendor costs and payments"} action="Budget & vendors"
+            <Panel id="budget" title="Budget snapshot" subtitle="Agreed vendor costs and payments" action="Budget & vendors"
               summary={sample ? "58% of agreed budget paid" : `Wedding currency: ${wedding.currency}`} footerAction="+ Add expense">
               {sample ? (
                 <>
@@ -357,7 +391,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
       {!guestPage && !eventPage && !taskPage && <footer className="overview-preview-footer">
         <span>Dashboard data</span>
         <div>
-          <button type="button" aria-pressed={sample} onClick={() => setSample(true)}>Sample RSVP & budget</button>
+          <button type="button" aria-pressed={sample} onClick={() => setSample(true)}>Sample dashboard</button>
           <button type="button" aria-pressed={!sample} onClick={() => setSample(false)}>Live workspace</button>
         </div>
       </footer>}

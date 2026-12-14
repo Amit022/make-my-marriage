@@ -723,19 +723,20 @@
 
 /* Dashboard layout */
 .overview-layout-modern {
-  grid-template-columns: clamp(224px, 22.5vw, 334px) minmax(0, 1fr);
+  grid-template-columns: clamp(208px, 22.4vw, 334px) minmax(0, 1fr);
+  --font-heading: "Playfair Display", "Playfair", Georgia, serif;
   --overview-surface: #f4efe7;
   --overview-line: #ddd1c2;
 }
 
 .overview-layout-modern .overview-sidebar {
-  gap: 16px;
-  padding: 24px clamp(14px, 1.6vw, 24px);
+  gap: 13px;
+  padding: 19px clamp(12px, 1.3vw, 18px);
 }
 
-.overview-layout-modern .overview-sidebar-heading a { font-size: 22px; }
+.overview-layout-modern .overview-sidebar-heading a { font-size: clamp(17px, 1.45vw, 22px); letter-spacing: .005em; }
 
-.overview-navigation-grouped { gap: 18px; }
+.overview-navigation-grouped { gap: 13px; }
 .overview-navigation-grouped > .overview-nav-group {
   display: grid;
   gap: 4px;
@@ -754,8 +755,9 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 39px;
-  padding: 7px 14px;
+  min-height: clamp(32px, 2.8vw, 42px);
+  padding: 5px 14px;
+  font-size: clamp(12px, .94vw, 14px);
   border-radius: 12px;
 }
 
@@ -774,13 +776,13 @@
 }
 
 .overview-layout-modern .overview-topbar {
-  min-height: 74px;
-  padding-inline: clamp(20px, 2.5vw, 38px);
+  min-height: clamp(58px, 5vw, 74px);
+  padding-inline: clamp(18px, 2.55vw, 38px);
 }
 
 .overview-layout-modern .overview-main {
-  padding: clamp(20px, 2.5vw, 38px);
-  gap: clamp(18px, 2vw, 28px);
+  padding: clamp(18px, 2.55vw, 38px);
+  gap: clamp(16px, 1.88vw, 28px);
 }
 
 .overview-wedding-card,
@@ -789,11 +791,11 @@
 .overview-layout-modern .overview-guest-card > div {
   background: var(--white);
   border: 1px solid var(--overview-line);
-  border-radius: 26px;
+  border-radius: 22px;
   box-shadow: 0 1px 2px #35211614;
 }
 
-.overview-wedding-card { padding: 15px 16px; }
+.overview-wedding-card { padding: 12px 13px; font-size: 13px; }
 .overview-wedding-card > div:first-child,
 .overview-readiness > div {
   display: flex;
@@ -831,22 +833,22 @@
 .overview-guest-actions .button { min-height: 34px; padding: 5px 12px; font-size: 12px; }
 
 .overview-hero {
-  min-height: 306px;
+  min-height: clamp(224px, 20.5vw, 306px);
   align-items: center;
-  padding: clamp(22px, 2.5vw, 38px);
+  padding: clamp(19px, 2.2vw, 32px);
   border: 1px solid var(--overview-line);
-  border-radius: 27px;
+  border-radius: 22px;
   background-color: #6d1b2c;
   background-image: linear-gradient(90deg, #6d1b2c 0%, #6d1b2c 67%, #6d1b2c44 100%), url("./onboarding-wedding.jpg");
-  background-size: 100% 100%, auto 160%;
+  background-size: 100% 100%, 34% auto;
   background-position: center, right 48%;
   background-repeat: no-repeat;
   color: white;
 }
 .overview-hero > div { width: min(72%, 720px); }
-.overview-hero h1 { font-size: clamp(28px, 2.65vw, 42px); }
-.overview-hero p { color: #f5e7eb; font-size: clamp(14px, 1.2vw, 17px); }
-.overview-hero .overview-kicker { margin-bottom: 18px; color: white; }
+.overview-hero h1 { font-size: clamp(24px, 2.45vw, 37px); }
+.overview-hero p { color: #f5e7eb; font-size: clamp(13px, 1.14vw, 17px); }
+.overview-hero .overview-kicker { margin-bottom: 12px; color: white; font-size: 10px; }
 .overview-hero .overview-kicker > span:first-child {
   padding: 5px 13px;
   border: 1px solid #ffffff44;
@@ -854,8 +856,8 @@
   background: #ffffff20;
 }
 .overview-hero .overview-countdown { background: white; color: var(--primary); font-family: inherit; }
-.overview-hero-actions { margin-top: 24px; }
-.overview-hero-actions .button { min-height: 42px; gap: 7px; }
+.overview-hero-actions { margin-top: 16px; }
+.overview-hero-actions .button { min-height: 36px; gap: 6px; padding: 6px 13px; font-size: 12px; }
 .overview-hero-actions .button-secondary { color: var(--primary); }
 .overview-hero-secondary {
   border: 1px solid #ffffff55;
@@ -865,24 +867,24 @@
 .overview-hero-secondary:is(:hover, :focus-visible) { background: #ffffff36; color: white; }
 
 .overview-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 1.4vw, 20px); }
-.overview-stat { display: grid; align-content: space-between; gap: 12px; min-height: 155px; padding: clamp(14px, 1.6vw, 24px); }
+.overview-stat { display: grid; align-content: space-between; gap: 12px; min-height: clamp(128px, 12.4vw, 185px); padding: clamp(12px, 1.3vw, 19px); }
 .overview-stat > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
 .overview-stat .overview-tag { display: grid; place-items: center; padding: 0; flex: 0 0 36px; height: 36px; }
 .overview-stat .material-symbols-outlined { font-size: 17px; }
-.overview-stat strong { font: 700 clamp(24px, 2vw, 32px)/1.2 var(--font-heading); }
+.overview-stat strong { font: 700 clamp(21px, 1.85vw, 28px)/1.2 var(--font-heading); }
 .overview-stat p { font-size: 13px; color: var(--ink-muted); }
 
 .overview-layout-modern .overview-quick-actions {
   align-items: center;
   padding: 16px clamp(14px, 1.6vw, 24px);
   border: 1px solid var(--overview-line);
-  border-radius: 26px;
+  border-radius: 22px;
   background: var(--overview-surface);
 }
 .overview-quick-actions > span { margin-inline-end: 10px; font-size: 13px; color: var(--ink-muted); }
 .overview-layout-modern .overview-panels { gap: clamp(16px, 2vw, 28px); }
 .overview-layout-modern .overview-panel { padding: clamp(16px, 1.9vw, 28px); }
-.overview-layout-modern .overview-panel h2 { font-size: clamp(18px, 1.6vw, 24px); }
+.overview-layout-modern .overview-panel h2 { font-size: clamp(17px, 1.5vw, 22px); }
 .overview-layout-modern .overview-event-link { grid-template-columns: auto minmax(0, 1fr) auto; }
 .overview-layout-modern .overview-date { min-width: 52px; min-height: 54px; background: var(--overview-rose); color: var(--primary-deep); }
 .overview-layout-modern .overview-rsvp-progress { margin-top: 4px; }
@@ -906,3 +908,33 @@
 .overview-quick-actions .overview-quick-invite { background: var(--overview-rose); }
 .overview-task-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .overview-rsvps h3 a:is(:hover, :focus-visible) { color: var(--primary); }
+
+.overview-layout-modern .overview-topbar-details strong { font-size: clamp(15px, 1.3vw, 19px); }
+.overview-layout-modern .overview-topbar-details > span { font-size: clamp(12px, 1vw, 15px); }
+.overview-layout-modern .overview-topbar-details > span::before {
+  content: "·";
+  margin-inline-end: 8px;
+  color: var(--overview-line);
+}
+.overview-nav-group small:is([data-section="guests"], [data-section="Wedding Page"]) { background: #e5efe9; color: #23513b; }
+.overview-nav-group small:is([data-section="tasks"], [data-section="Organizers"]) { background: var(--overview-rose); color: var(--primary-deep); }
+.overview-layout-modern .overview-guest-actions { width: 100%; }
+.overview-layout-modern .overview-guest-actions > :first-child { flex: 1; }
+.overview-hero-secondary:disabled { opacity: 1; color: white; }
+.overview-layout-modern .overview-wedding-card { padding: 14px 16px; }
+.overview-layout-modern .overview-stat:nth-child(3) p { color: #a31923; }
+.overview-layout-modern .overview-panels > :nth-child(-n + 2) { min-height: clamp(350px, 30.3vw, 452px); }
+.overview-layout-modern .overview-panels > :nth-child(n + 3) { min-height: clamp(330px, 27.8vw, 415px); }
+
+@media (min-width: 1250px) {
+  .overview-layout-modern .overview-panel p,
+  .overview-layout-modern .overview-panel-footer { font-size: 14px; }
+  .overview-layout-modern .overview-panel h3 { font-size: 16px; }
+  .overview-layout-modern .overview-panel h2 { font-size: 23px; }
+  .overview-layout-modern .overview-hero-actions .button,
+  .overview-layout-modern .overview-topbar .overview-create,
+  .overview-layout-modern .overview-action-pill { min-height: 42px; }
+  .overview-layout-modern .overview-event-link { padding-block: 16px; }
+  .overview-layout-modern .overview-event-row:first-child .overview-event-link { padding-top: 0; }
+  .overview-layout-modern .overview-event-row:last-child .overview-event-link { padding-bottom: 0; }
+}
