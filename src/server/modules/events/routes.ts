@@ -17,6 +17,7 @@ const listQuery = z.object({
   to: z.iso.datetime().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: id.optional(),
+  includeTotal: z.literal("true").optional(),
 });
 const revision = z.object({ expectedRevision: z.number().int().nonnegative().optional() });
 
@@ -55,7 +56,7 @@ export const eventRouter = Router();
 eventRouter.get("/:weddingId/events", memberRoute(async (req, res, { weddingId }) => {
   const input = listQuery.safeParse(req.query);
   if (!input.success) return fail(res, 400, "VALIDATION_ERROR", "Check the event filters.");
-  const { state, from, to, limit, cursor } = input.data;
+  const { state, from, to, limit, cursor, includeTotal } = input.data;
   const { events } = await getEventStore();
   const base = { weddingId, deletedAt: null };
   const filters: Filter<WeddingEventRecord>[] = [base];
@@ -65,6 +66,7 @@ eventRouter.get("/:weddingId/events", memberRoute(async (req, res, { weddingId }
     const condition = state === "upcoming" ? { $gte: now } : { $lt: now };
     filters.push({ $or: [{ endsAt: condition }, { endsAt: null, startsAt: condition }] });
   }
+  const countFilter = { $and: [...filters] };
   if (cursor) {
     const previous = await events.findOne({ ...base, _id: new ObjectId(cursor) }, { projection: { startsAt: 1 } });
     if (!previous) return fail(res, 400, "VALIDATION_ERROR", "Refresh the list before loading more events.");
@@ -74,9 +76,12 @@ eventRouter.get("/:weddingId/events", memberRoute(async (req, res, { weddingId }
     ] });
   }
 
-  const records = await events.find({ $and: filters }).sort({ startsAt: 1, _id: 1 }).limit(limit + 1).toArray();
+  const [records, total] = await Promise.all([
+    events.find({ $and: filters }).sort({ startsAt: 1, _id: 1 }).limit(limit + 1).toArray(),
+    includeTotal ? events.countDocuments(countFilter) : undefined,
+  ]);
   const page = records.slice(0, limit).map(eventDetails);
-  res.json({ events: page, nextCursor: records.length > limit ? page.at(-1)?.id : null });
+  res.json({ events: page, total, nextCursor: records.length > limit ? page.at(-1)?.id : null });
 }));
 
 eventRouter.post("/:weddingId/events", memberRoute(async (req, res, { weddingId, userId }) => {

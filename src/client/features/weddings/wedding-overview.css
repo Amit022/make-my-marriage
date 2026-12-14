@@ -246,6 +246,14 @@
   font-weight: 500;
 }
 
+.overview-action-pill[aria-haspopup="dialog"] {
+  cursor: pointer;
+}
+
+.overview-action-pill[aria-haspopup="dialog"]:is(:hover, :focus-visible) {
+  border-color: var(--primary);
+}
+
 .overview-action-pill .material-symbols-outlined,
 .overview-attention h2 .material-symbols-outlined {
   color: var(--primary);

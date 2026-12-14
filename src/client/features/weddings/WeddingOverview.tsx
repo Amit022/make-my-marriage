@@ -8,7 +8,7 @@ import { EventDialog, EventsWorkspace, type EventPage } from "../events/EventsWo
 import { eventTimeLabel, localEventTime } from "../events/event-time.js";
 import { apiRequest } from "../auth/auth-api.js";
 import { LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
-import type { EventList, WeddingEvent } from "../../../shared/contracts/event.js";
+import type { EventList } from "../../../shared/contracts/event.js";
 import { GuestWorkspace, type GuestPage } from "../guests/GuestWorkspace.js";
 import { RoleBadge } from "../../components/RoleBadge.js";
 import { Icon } from "../../components/Icon.js";
@@ -183,7 +183,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
               if (label === "Add guest") return <Link key={label} className="overview-action-pill" to={`${guestsPath}/new`}><Icon name={icon} /> {label}</Link>;
               const onClick = label === "Add task" ? openTask : label === "Create event" ? openEvent : undefined;
               return onClick
-                ? <button key={label} type="button" className="overview-action-pill" onClick={onClick}><Icon name={icon} /> {label}</button>
+                ? <button key={label} type="button" className="overview-action-pill" aria-haspopup="dialog" onClick={onClick}><Icon name={icon} /> {label}</button>
                 : <PreviewAction key={label} className="overview-action-pill" icon={icon}>{label}</PreviewAction>;
             })}
           </div>
@@ -268,21 +268,27 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   );
 }
 
+function previewCount(shown: number, total: number, singular: string, plural: string) {
+  const count = `${total} ${total === 1 ? singular : plural}`;
+  return shown < total ? `Showing ${shown} of ${count}` : count;
+}
+
 function UpcomingEvents({ wedding, path, revision, onAdd }: { wedding: WeddingSummary; path: string; revision: number; onAdd: () => void }) {
-  const [events, setEvents] = useState<WeddingEvent[]>();
+  const [result, setResult] = useState<EventList>();
+  const events = result?.events;
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    apiRequest<EventList>(`${path}?state=upcoming&limit=3`, undefined, controller.signal)
-      .then(({ events }) => { if (!controller.signal.aborted) { setEvents(events); setFailed(false); } })
+    apiRequest<EventList>(`${path}?state=upcoming&limit=3&includeTotal=true`, undefined, controller.signal)
+      .then((data) => { if (!controller.signal.aborted) { setResult(data); setFailed(false); } })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
   }, [path, revision]);
 
   return (
     <Panel id="events" title="Upcoming events" subtitle="Chronological schedule for your weekend"
-      action="See all events" actionPath={path} summary={events?.length ? "Next events on your schedule" : ""}
+      action="See all events" actionPath={path} summary={result ? previewCount(result.events.length, result.total ?? result.events.length, "upcoming event", "upcoming events") : ""}
       footerAction="+ Add event" onFooterAction={onAdd}>
       {failed ? <p>Couldn’t load upcoming events.</p> : !events ? (
         <LoadingSkeleton label="Loading upcoming events"><SkeletonBlock width="65%" /></LoadingSkeleton>
@@ -317,7 +323,7 @@ function UpcomingTasks({ path, timeZone, options, revision, onAdd }: {
   }, [path, revision, retry]);
 
   return <Panel id="tasks" title="Tasks due next" subtitle="Open tasks in due-date order"
-    action="See all tasks" actionPath={path} summary={result ? `${result.total} open` : ""}
+    action="See all tasks" actionPath={path} summary={result ? previewCount(result.tasks.length, result.total, "open task", "open tasks") : ""}
     footerAction="+ Add task" onFooterAction={onAdd}>
     {failed ? <p>Couldn’t load tasks. <button type="button" className="overview-text-action"
       onClick={() => { setFailed(false); setRetry((value) => value + 1); }}>Retry</button></p>

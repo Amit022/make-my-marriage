@@ -51,5 +51,5 @@ export type EventDetails = z.infer<typeof eventDetailsRequest>;
 export type WeddingEvent = EventDetails & { id: string; revision: number; stream?: EventStream };
 export type EventRsvpCounts = Record<GuestResponseStatus, number>;
 export type WeddingEventDetails = WeddingEvent & { rsvpCounts: EventRsvpCounts };
-export type EventList = { events: WeddingEvent[]; nextCursor: string | null };
+export type EventList = { events: WeddingEvent[]; total?: number; nextCursor: string | null };
 export type EventView = "upcoming" | "past";
