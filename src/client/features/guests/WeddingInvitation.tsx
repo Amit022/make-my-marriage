@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type Ref } from "react";
 import { Link } from "react-router-dom";
 import type { GuestInvitationDetails } from "../../../shared/contracts/guest.js";
 import { LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
@@ -15,7 +15,7 @@ function InvitationFrame({ children, details }: { children: ReactNode; details?:
         <Link to="/">Make My Marriage</Link>
       </header>
       <main className="invitation-main">
-        <div className="invitation-card">{children}</div>
+        {children}
         {details}
       </main>
     </div>
@@ -31,12 +31,23 @@ export function WeddingInvitation({ invitation, guestName, children, details }: 
     heading.current?.focus({ preventScroll: true });
   }, []);
 
+  return <InvitationFrame details={details}>
+    <WeddingInvitationCard invitation={invitation} guestName={guestName} headingRef={heading}>{children}</WeddingInvitationCard>
+  </InvitationFrame>;
+}
+
+export function WeddingInvitationCard({ invitation, guestName, headingRef, children }: {
+  invitation: Pick<GuestInvitationDetails, "brideName" | "groomName" | "weddingDate" | "primaryLocation">;
+  guestName: string;
+  headingRef?: Ref<HTMLHeadingElement>;
+  children: ReactNode;
+}) {
   const date = weddingDateFormat.format(new Date(`${invitation.weddingDate}T00:00:00Z`));
   return (
-    <InvitationFrame details={details}>
+    <div className="invitation-card">
       <div className="invitation-ornament" aria-hidden="true"><span /></div>
       <p className="invitation-eyebrow">You’re invited</p>
-      <h1 ref={heading} tabIndex={-1}>
+      <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
         {invitation.brideName} <span>&amp;</span> {invitation.groomName}
       </h1>
       <p className="invitation-meta">
@@ -48,14 +59,14 @@ export function WeddingInvitation({ invitation, guestName, children, details }: 
       <section className="invitation-response" aria-labelledby="invitation-response-heading">
         {children}
       </section>
-    </InvitationFrame>
+    </div>
   );
 }
 
 export function WeddingInvitationSkeleton() {
   return (
     <InvitationFrame>
-      <LoadingSkeleton label="Opening your invitation">
+      <div className="invitation-card"><LoadingSkeleton label="Opening your invitation">
         <div className="invitation-placeholder">
           <SkeletonBlock width="52px" height={20} />
           <SkeletonBlock width="108px" height={13} />
@@ -68,7 +79,7 @@ export function WeddingInvitationSkeleton() {
             {[0, 1, 2].map((choice) => <SkeletonBlock key={choice} height={48} />)}
           </div>
         </div>
-      </LoadingSkeleton>
+      </LoadingSkeleton></div>
     </InvitationFrame>
   );
 }

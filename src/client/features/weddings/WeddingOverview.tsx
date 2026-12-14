@@ -10,6 +10,7 @@ import { eventTimeLabel, localEventTime } from "../events/event-time.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
 import type { EventList, WeddingEventDetails } from "../../../shared/contracts/event.js";
+import { WeddingInvitationCard } from "../guests/WeddingInvitation.js";
 import { GuestWorkspace, type GuestPage } from "../guests/GuestWorkspace.js";
 import { RoleBadge } from "../../components/RoleBadge.js";
 import { Icon } from "../../components/Icon.js";
@@ -101,7 +102,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const [inviteKind, setInviteKind] = useState<"partner" | "organizer" | null>(null);
   const { hash, search } = useLocation();
   const [sample, setSample] = useState(() => new URLSearchParams(search).get("preview") === "sample");
-  const [dialog, setDialog] = useState<"event" | "task" | null>(null);
+  const [dialog, setDialog] = useState<"event" | "task" | "guest-preview" | null>(null);
   const [eventBusy, setEventBusy] = useState(false);
   const [eventRevision, setEventRevision] = useState(0);
   const [taskRevision, setTaskRevision] = useState(0);
@@ -281,10 +282,10 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
                   ? `Your ${wedding.primaryLocation} celebration has ${eventCount} upcoming events. ${attending} event RSVPs are confirmed, and ${taskCount} tasks are open.`
                   : `See what’s coming up for your ${wedding.primaryLocation} celebration.`}</p>
               <div className="overview-hero-actions">
-                <Link to={guestsPath} className="button button-secondary"><Icon name="share" /> {sample ? "Share invitation" : "Guest invitations"}</Link>
-                {sample && <PreviewAction className="button overview-hero-secondary">Preview guest page <Icon name="open_in_new" /></PreviewAction>}
-                {!sample && canInvitePartner && <button type="button" className="button overview-hero-secondary"
+                {canInvitePartner && <button type="button" className="button button-secondary"
                   aria-haspopup="dialog" onClick={() => setInviteKind("partner")}><Icon name="group_add" /> {partnerAction}</button>}
+                <button type="button" className="button overview-hero-secondary" aria-haspopup="dialog"
+                  onClick={() => setDialog("guest-preview")}>Preview guest page <Icon name="open_in_new" /></button>
               </div>
             </div>
           </header>
@@ -375,6 +376,20 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
           </div>
         </>}
       </main>
+      {overview && dialog === "guest-preview" && <EventDialog title="Preview guest page"
+        subtitle="This is how your wedding invitation looks to a guest." busy={false} onClose={closeDialog}>
+        <div className="overview-invitation-preview">
+          <WeddingInvitationCard invitation={wedding} guestName="Guest">
+            <h2 id="invitation-response-heading">Will you be joining us?</h2>
+            <div className="invitation-choices">
+              <PreviewAction className="button button-primary">Accept</PreviewAction>
+              <PreviewAction className="button button-secondary">Maybe</PreviewAction>
+              <PreviewAction className="button button-secondary">Reject</PreviewAction>
+            </div>
+            <p className="invitation-response-note">You can change your response using this invitation link.</p>
+          </WeddingInvitationCard>
+        </div>
+      </EventDialog>}
       {overview && dialog === "event" && <EventDialog title="Create event"
         subtitle="Only the event name, date, start time, and venue are required." busy={eventBusy} onClose={closeDialog}>
         <EventForm apiPath={eventsPath} defaultZone={wedding.timeZone} onCancel={closeDialog} onBusy={setEventBusy} onSaved={() => {

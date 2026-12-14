@@ -782,7 +782,7 @@
 
 .overview-layout-modern .overview-main {
   padding: clamp(18px, 2.55vw, 38px);
-  gap: clamp(16px, 1.88vw, 28px);
+  gap: clamp(10px, 1.05vw, 16px);
 }
 
 .overview-wedding-card,
@@ -833,7 +833,7 @@
 .overview-guest-actions .button { min-height: 34px; padding: 5px 12px; font-size: 12px; }
 
 .overview-hero {
-  min-height: clamp(174px, 15.7vw, 222px);
+  min-height: clamp(163px, 14.5vw, 207px);
   align-items: center;
   padding: clamp(15px, 1.6vw, 23px) clamp(19px, 2.2vw, 32px);
   border: 1px solid var(--overview-line);
@@ -856,7 +856,7 @@
   background: #ffffff20;
 }
 .overview-hero .overview-countdown { background: white; color: var(--primary); font-family: inherit; }
-.overview-hero-actions { margin-top: 12px; }
+.overview-hero-actions { margin-top: 10px; }
 .overview-hero-actions .button { min-height: 36px; gap: 6px; padding: 6px 13px; font-size: 12px; }
 .overview-hero-actions .button-secondary { color: var(--primary); }
 .overview-hero-secondary {
@@ -878,7 +878,7 @@
   align-items: center;
   padding: 0;
 }
-.overview-layout-modern .overview-panels { gap: clamp(16px, 2vw, 28px); }
+.overview-layout-modern .overview-panels { gap: clamp(12px, 1.45vw, 22px); }
 .overview-layout-modern .overview-panel { padding: clamp(16px, 1.9vw, 28px); }
 .overview-layout-modern .overview-panel h2 { font-size: clamp(17px, 1.5vw, 22px); }
 .overview-layout-modern .overview-event-link { grid-template-columns: auto minmax(0, 1fr) auto; }
@@ -931,4 +931,38 @@
   .overview-layout-modern .overview-event-link { padding-block: 16px; }
   .overview-layout-modern .overview-event-row:first-child .overview-event-link { padding-top: 0; }
   .overview-layout-modern .overview-event-row:last-child .overview-event-link { padding-bottom: 0; }
+}
+
+.overview-invitation-preview {
+  padding: clamp(10px, 2vw, 22px);
+  background: var(--overview-paper);
+}
+.overview-invitation-preview .invitation-card { padding: 30px clamp(20px, 4vw, 44px); }
+.overview-invitation-preview .invitation-ornament { margin-bottom: 16px; }
+.overview-invitation-preview .invitation-response { margin-top: 20px; }
+.overview-invitation-preview .invitation-choices .button { min-width: 0; padding-inline: 6px; }
+
+.overview-layout-modern :is(.overview-event-row, .overview-rsvps > li, .overview-task-rows > li) {
+  position: relative;
+  isolation: isolate;
+}
+
+.overview-layout-modern :is(.overview-event-row, .overview-rsvps > li, .overview-task-rows > li)::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 -6px;
+  border-radius: 10px;
+  background: transparent;
+  pointer-events: none;
+  content: "";
+}
+
+.overview-layout-modern :is(.overview-event-row, .overview-rsvps > li, .overview-task-rows > li):focus-within::before {
+  background: var(--overview-rose);
+}
+
+@media (hover: hover) {
+  .overview-layout-modern :is(.overview-event-row, .overview-rsvps > li, .overview-task-rows > li):hover::before {
+    background: var(--overview-rose);
+  }
 }
