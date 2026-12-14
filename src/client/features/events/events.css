@@ -843,3 +843,56 @@
 .event-planning-grid header .event-add-task-icon:is(:hover, :focus-visible) .material-symbols-outlined {
   color: inherit;
 }
+
+.event-guest-options { position: relative; }
+.event-guest-options summary { list-style: none; }
+.event-guest-options summary::-webkit-details-marker { display: none; }
+.event-guest-options-items {
+  position: absolute;
+  inset-inline-end: 0;
+  z-index: 2;
+  min-width: 188px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: 0 8px 24px #261a201c;
+}
+.event-guest-options-items button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 9px;
+  white-space: nowrap;
+  cursor: pointer;
+  font-size: 12px;
+}
+.event-guest-options-items button:is(:hover, :focus-visible) { background: var(--primary-soft); color: var(--primary); }
+.event-guest-picker-list { display: grid; border: 1px solid var(--border); border-radius: 12px; }
+.event-guest-picker .event-guest-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+}
+.event-guest-picker-row + .event-guest-picker-row { border-top: 1px solid var(--border); }
+.event-guest-picker .event-guest-picker-row input[type="checkbox"] {
+  appearance: auto;
+  flex: 0 0 16px;
+  width: 16px;
+  min-height: 16px;
+  accent-color: var(--primary);
+}
+.event-guest-picker-row > span { min-width: 0; overflow-wrap: anywhere; }
+.event-guest-picker-row small { display: block; }
+.event-guest-picker-added { margin-inline-start: auto; color: var(--ink-muted); font-size: 11px; }
+.event-guest-picker-note, .event-guest-picker-count { color: var(--ink-muted); font-size: 12px; }
+.event-guest-picker-count { margin-inline-end: auto; align-self: center; }
+
+.event-guest-picker-filters { justify-self: start; }
+.event-guest-picker-empty { padding: 12px; border: 1px dashed var(--border); border-radius: 12px; }
+.event-guest-picker-empty .button { margin-top: 8px; }

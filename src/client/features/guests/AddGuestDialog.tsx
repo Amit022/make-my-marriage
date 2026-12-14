@@ -7,8 +7,8 @@ import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import { apiRequest, AuthApiError, authErrorMessage } from "../auth/auth-api.js";
 import "./guests.css";
 
-export function AddGuestDialog({ eventId, guestPath, options, onClose, onSaved }: {
-  eventId?: string; guestPath: string; options?: GuestOptions; onClose: () => void; onSaved: (guest: GuestSummary) => void;
+export function AddGuestDialog({ eventId, initialEmail, guestPath, options, onClose, onSaved }: {
+  eventId?: string; initialEmail?: string; guestPath: string; options?: GuestOptions; onClose: () => void; onSaved: (guest: GuestSummary) => void;
 }) {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
@@ -80,7 +80,7 @@ export function AddGuestDialog({ eventId, guestPath, options, onClose, onSaved }
             <input name="displayName" required maxLength={120} placeholder="e.g. Meera Nair" autoFocus />
           </label>
           <div className="guest-form-row">
-            <label><span>Email <span className="guest-required" aria-hidden="true">*</span></span><input name="email" type="email" required maxLength={254} placeholder="meera@example.com" /></label>
+            <label><span>Email <span className="guest-required" aria-hidden="true">*</span></span><input name="email" type="email" defaultValue={initialEmail} required maxLength={254} placeholder="meera@example.com" /></label>
             <label><span>Phone <small>Optional</small></span><input name="phone" type="tel" maxLength={32} placeholder="+91 98201 44510" /></label>
           </div>
           <div className="guest-form-row">

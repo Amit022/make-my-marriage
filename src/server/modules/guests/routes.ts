@@ -97,7 +97,7 @@ function eventSummary(event: WeddingEvent): GuestEvent {
     timeZone: event.timeZone, location: event.location?.name ?? null };
 }
 
-type GuestParams = { weddingId: string; guestId?: string };
+type GuestParams = { weddingId: string; guestId?: string; eventId?: string };
 type GuestContext = Awaited<ReturnType<typeof initializeGuests>> & { weddingId: ObjectId; weddingName: string; userId: ObjectId; plannerEmail: string };
 
 function plannerGuestRoute(handler: (req: Request<GuestParams>, res: Response, context: GuestContext) => Promise<void>, adminOnly = false): RequestHandler<GuestParams> {
@@ -126,6 +126,7 @@ const objectId = z.string().refine(ObjectId.isValid);
 const guestQuery = z.object({
   cursor: objectId.optional(),
   eventId: objectId.optional(),
+  availableForEvent: objectId.optional(),
   search: z.string().trim().max(254).optional(),
   group: z.string().max(80).optional(),
   household: z.string().max(80).optional(),
@@ -152,8 +153,8 @@ guestRouter.get("/:weddingId/guests/options", plannerGuestRoute(async (_req, res
 
 guestRouter.get("/:weddingId/guests", plannerGuestRoute(async (req, res, { guests, events, invitations, weddingId }) => {
   const input = guestQuery.safeParse(req.query);
-  if (!input.success) return fail(res, 400, "VALIDATION_ERROR", "Check the guest list filters and try again.");
-  const { cursor, eventId, search, group, household, status } = input.data;
+  if (!input.success || (input.data.eventId && input.data.availableForEvent)) return fail(res, 400, "VALIDATION_ERROR", "Check the guest list filters and try again.");
+  const { cursor, eventId, availableForEvent, search, group, household, status } = input.data;
   const scope = { weddingId, archivedAt: null };
   const filters: Filter<GuestRecord> = { ...scope };
   const rsvpFilter = { weddingId, invitationStatus: "invited", archivedAt: null } as const;
@@ -192,6 +193,14 @@ guestRouter.get("/:weddingId/guests", plannerGuestRoute(async (req, res, { guest
     filters.$or = [{ displayName: term }, { email: term }, { phone: term }];
   }
 
+  if (availableForEvent) {
+    const target = new ObjectId(availableForEvent);
+    if (!activeEvents.some((id) => id.equals(target))) return fail(res, 404, "NOT_FOUND", "Event not found.");
+    const assigned = await invitations.distinct("guestId", { ...rsvpFilter, eventId: target });
+    filters._id = { $nin: assigned };
+    total = await guests.countDocuments(filters);
+  }
+
   const records = await guests.find(cursor ? { $and: [filters, { _id: { $lt: new ObjectId(cursor) } }] } : filters)
     .sort({ _id: -1 }).limit(pageSize + 1).toArray();
 
@@ -223,6 +232,39 @@ guestRouter.get("/:weddingId/guests", plannerGuestRoute(async (req, res, { guest
   });
   res.json({ guests: page, total, rsvpCounts,
     nextCursor: records.length > pageSize ? page[page.length - 1].id : null });
+}));
+
+const assignmentInput = z.object({ guestIds: z.array(objectId).min(1).max(100) }).strict();
+
+guestRouter.post("/:weddingId/events/:eventId/guests", plannerGuestRoute(async (req, res, { events, guests, invitations, weddingId, userId }) => {
+  const eventParam = objectId.safeParse(req.params.eventId);
+  const input = assignmentInput.safeParse(req.body);
+  if (!eventParam.success || !input.success) return fail(res, 400, "VALIDATION_ERROR", "Choose valid guests and an event.");
+  const eventId = new ObjectId(eventParam.data);
+  const guestIds = [...new Set(input.data.guestIds.map((id) => id.toLowerCase()))].map((id) => new ObjectId(id));
+  const client = await getMongoClient();
+  const assign = () => client.withSession((session) => session.withTransaction(async () => {
+    if (!await events.findOne({ _id: eventId, weddingId, deletedAt: null }, { session, projection: { _id: 1 } })) return null;
+    if (await guests.countDocuments({ _id: { $in: guestIds }, weddingId, archivedAt: null }, { session }) !== guestIds.length) return null;
+    let added = 0;
+    const now = new Date();
+    for (const guestId of guestIds) {
+      const result = await invitations.updateOne({ weddingId, eventId, guestId }, {
+        $setOnInsert: { invitationStatus: "invited", response: "no_response", createdBy: userId,
+          createdAt: now, updatedAt: now, revision: 1, archivedAt: null },
+      }, { upsert: true, session });
+      added += result.upsertedCount;
+    }
+    return added;
+  }));
+  let added;
+  try { added = await assign(); }
+  catch (error) {
+    if (!isDuplicateKey(error)) throw error;
+    added = await assign();
+  }
+  if (added === null) return fail(res, 404, "NOT_FOUND", "Choose active guests and an event from this wedding.");
+  res.json({ added });
 }));
 
 guestRouter.post("/:weddingId/guests", plannerGuestRoute(async (req, res, { guests, events, invitations, weddingId, weddingName, userId, plannerEmail }) => {

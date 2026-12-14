@@ -176,8 +176,8 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
     return <>
       {event ? <EventDetailPage key={event.id} event={event} base={base} admin={admin}
         onDelete={() => { setDeleteError(""); setDeleting(event); }}
-        onGuestAdded={() => setSelected((current) => current?.id === event.id ? {
-          ...current, rsvpCounts: { ...current.rsvpCounts, no_response: current.rsvpCounts.no_response + 1 },
+        onGuestAdded={(count) => setSelected((current) => current?.id === event.id ? {
+          ...current, rsvpCounts: { ...current.rsvpCounts, no_response: current.rsvpCounts.no_response + count },
         } : current)}
         onStreamSaved={(saved) => setSelected((current) => current?.id === saved.id ? { ...current, ...saved, stream: saved.stream } : current)} />
         : <><Link className="event-detail-back" to={base}><Icon name="arrow_back" /> Back to events</Link>

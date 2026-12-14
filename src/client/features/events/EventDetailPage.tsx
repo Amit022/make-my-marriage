@@ -1,3 +1,4 @@
+import { ExistingGuestDialog } from "./ExistingGuestDialog.js";
 import type { TaskOptions, WeddingTask } from "../../../shared/contracts/task.js";
 import { TaskDialog } from "../tasks/TasksWorkspace.js";
 import { useEffect, useState, type FormEvent } from "react";
@@ -17,9 +18,10 @@ type StreamChoice = (typeof streamChoices)[number][0];
 
 export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, onStreamSaved }: {
   event: WeddingEventDetails; base: string; admin: boolean;
-  onDelete: () => void; onGuestAdded: () => void; onStreamSaved: (event: WeddingEvent) => void;
+  onDelete: () => void; onGuestAdded: (count: number) => void; onStreamSaved: (event: WeddingEvent) => void;
 }) {
-  const [addingGuest, setAddingGuest] = useState(false);
+  const [guestSearch, setGuestSearch] = useState("");
+  const [addingGuest, setAddingGuest] = useState<"existing" | "new" | null>(null);
   const showToast = useWorkspaceToast();
   const day = localEventTime(event.startsAt, event.timeZone).date;
   const endDay = event.endsAt && localEventTime(event.endsAt, event.timeZone).date;
@@ -70,8 +72,20 @@ export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, on
           <section className="event-detail-card">
             <header>
               <h3>Guests &amp; RSVPs</h3>
-              <button className="event-add-guest-icon" type="button" aria-label="Add guest" title="Add guest"
-                aria-haspopup="dialog" onClick={() => setAddingGuest(true)}><Icon name="group" /></button>
+              <details className="event-guest-options" onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+              }} onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.currentTarget.open = false;
+                  event.currentTarget.querySelector("summary")?.focus();
+                }
+              }}>
+                <summary className="event-add-guest-icon" aria-label="Add guest" title="Add guest"><Icon name="group" /></summary>
+                <div className="event-guest-options-items">
+                  <button type="button" onClick={() => setAddingGuest("existing")}><Icon name="group" /> Add from guest list</button>
+                  <button type="button" onClick={() => { setGuestSearch(""); setAddingGuest("new"); }}><Icon name="person_add" /> Add new guest</button>
+                </div>
+              </details>
             </header>
             <strong>{invited} invited</strong>
             <p>{counts.attending} attending · {counts.no_response} awaiting · {counts.not_attending} declined{counts.maybe ? ` · ${counts.maybe} maybe` : ""}</p>
@@ -90,9 +104,15 @@ export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, on
         </div>
       </section>
       <StreamSettings key={event.id} event={event} path={`${base}/${event.id}/youtube-live`} onSaved={onStreamSaved} />
-      {addingGuest && <AddGuestDialog guestPath={guestPath} eventId={event.id} onClose={() => setAddingGuest(false)}
+      {addingGuest === "existing" && <ExistingGuestDialog guestPath={guestPath} eventPath={`${base}/${event.id}`} eventId={event.id}
+        eventName={event.name} onAddNew={(search) => { setGuestSearch(search); setAddingGuest("new"); }} onClose={() => setAddingGuest(null)} onSaved={(added) => {
+          onGuestAdded(added);
+          setAddingGuest(null);
+          showToast({ tone: "success", message: added ? `${added} ${added === 1 ? "guest" : "guests"} added to ${event.name}.` : "The selected guests were already added." });
+        }} />}
+      {addingGuest === "new" && <AddGuestDialog guestPath={guestPath} eventId={event.id} initialEmail={/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestSearch) ? guestSearch : undefined} onClose={() => setAddingGuest(null)}
         onSaved={({ inviteStatus }) => {
-          onGuestAdded();
+          onGuestAdded(1);
           showToast({
             tone: inviteStatus === "failed" ? "error" : "success",
             message: inviteStatus === "failed" ? "Guest added. Couldn’t send the invitation."
