@@ -5,6 +5,8 @@ export type GuestResponseStatus = typeof guestResponseStatuses[number];
 export const guestInviteDecisions = ["accepted", "maybe", "rejected"] as const;
 export type GuestInviteDecision = typeof guestInviteDecisions[number];
 
+export const guestFamilySides = ["Bride’s side", "Groom’s side"] as const;
+
 export const createGuestRequest = z.object({
   displayName: z.string().trim().min(1).max(120),
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
@@ -12,7 +14,7 @@ export const createGuestRequest = z.object({
     const digits = phone.replace(/\D/g, "").length;
     return digits >= 7 && digits <= 15;
   }).nullish(),
-  groupName: z.string().trim().max(80).nullish(),
+  groupName: z.enum(guestFamilySides),
   householdName: z.string().trim().max(80).nullish(),
   eventIds: z.array(z.string().regex(/^[a-f\d]{24}$/i)).default([]),
   sendInvite: z.boolean().optional(),

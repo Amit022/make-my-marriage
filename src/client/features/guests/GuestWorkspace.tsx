@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  createGuestRequest, type GuestEvent, type GuestList, type GuestOptions, type GuestResponseStatus, type GuestSummary, type InviteDeliveryStatus,
+  createGuestRequest, guestFamilySides, type GuestEvent, type GuestList, type GuestOptions, type GuestResponseStatus, type GuestSummary, type InviteDeliveryStatus,
 } from "../../../shared/contracts/guest.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { Icon } from "../../components/Icon.js";
@@ -521,13 +521,14 @@ function AddGuest({ guestPath, options, onSaved }: { guestPath: string; options?
     const value = (name: string) => String(fields.get(name) ?? "").trim();
     const input = createGuestRequest.safeParse({
       displayName: value("displayName"), email: value("email"), phone: value("phone") || null,
-      groupName: value("groupName") || null, householdName: value("householdName") || null,
+      groupName: value("groupName"), householdName: value("householdName") || null,
       sendInvite: true,
     });
     if (!input.success) {
       const field = input.error.issues[0]?.path[0];
       setError(field === "phone" ? "Enter a phone number with 7 to 15 digits." : field === "email"
-        ? "Enter a valid email address." : "Check the guest details and try again.");
+        ? "Enter a valid email address." : field === "groupName"
+          ? "Choose Bride’s side or Groom’s side." : "Check the guest details and try again.");
       if (typeof field === "string") event.currentTarget.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
       return;
     }
@@ -571,13 +572,15 @@ function AddGuest({ guestPath, options, onSaved }: { guestPath: string; options?
             <label><span>Phone <small>Optional</small></span><input name="phone" type="tel" maxLength={32} placeholder="+91 98201 44510" /></label>
           </div>
           <div className="guest-form-row">
-            <label><span>Family side or group <small>Optional</small></span>
-              <input name="groupName" list="guest-groups" maxLength={80} placeholder="e.g. Bride’s family or Friends" />
+            <label><span>Family side <span className="guest-required" aria-hidden="true">*</span></span>
+              <select name="groupName" required defaultValue="">
+                <option value="" disabled>Select a side</option>
+                {guestFamilySides.map((side) => <option key={side} value={side}>{side}</option>)}
+              </select>
             </label>
             <label><span>Household <small>Optional</small></span>
               <input name="householdName" list="guest-households" maxLength={80} placeholder="e.g. Nair Family" />
             </label>
-            <datalist id="guest-groups">{options?.groups.map((name) => <option key={name} value={name} />)}</datalist>
             <datalist id="guest-households">{options?.households.map((name) => <option key={name} value={name} />)}</datalist>
           </div>
           {error && <p className="wedding-field-error" role="alert">{error}</p>}

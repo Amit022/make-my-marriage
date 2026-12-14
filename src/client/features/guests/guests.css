@@ -132,7 +132,8 @@
   font-weight: 500;
 }
 
-.guest-form input {
+.guest-form input,
+.guest-form select {
   width: 100%;
   min-height: 46px;
   padding: 10px 12px;
@@ -541,7 +542,8 @@
   flex-wrap: wrap;
 }
 
-.guest-form-fields input:not([type="checkbox"]) {
+.guest-form-fields input:not([type="checkbox"]),
+.guest-form-fields select {
   min-width: 0;
 }
 

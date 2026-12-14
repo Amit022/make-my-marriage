@@ -240,13 +240,13 @@ Wedding admin. Request:
   "displayName": "Guest name",
   "email": "guest@example.com",
   "phone": null,
-  "groupName": "Friends",
+  "groupName": "Bride’s side",
   "householdName": null,
   "eventIds": [],
   "sendInvite": false
 }
 ```
-A display name and valid email address are required for new guests. An active guest email must be unique within its wedding. Duplicate creates return `409 CONFLICT`. Planners cannot add or send an invitation to their own account email as a guest. Response `201` returns the planner guest summary: `id`, `displayName`, `email`, `phone`, `groupName`, `householdName`, and `eventIds`. Event assignment is restricted to active events in the same wedding. The Add guest UI sends `sendInvite: true` and leaves event assignment for later. The API creates the guest, assignments, and queued email atomically. Clients may omit `sendInvite` to create a guest without email delivery.
+A display name, valid email address, and family side (`groupName` equal to `Bride’s side` or `Groom’s side`) are required for new guests. An active guest email must be unique within its wedding. Duplicate creates return `409 CONFLICT`. Planners cannot add or send an invitation to their own account email as a guest. Response `201` returns the planner guest summary: `id`, `displayName`, `email`, `phone`, `groupName`, `householdName`, and `eventIds`. Event assignment is restricted to active events in the same wedding. The Add guest UI sends `sendInvite: true` and leaves event assignment for later. The API creates the guest, assignments, and queued email atomically. Clients may omit `sendInvite` to create a guest without email delivery.
 
 ### `PATCH /weddings/:weddingId/guests/:guestId`
 

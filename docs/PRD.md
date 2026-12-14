@@ -144,7 +144,7 @@ Each event includes name, date, start time, optional end time, location, optiona
 
 The guest directory lets couple admins list and add guests while keeping the shared sidebar visible. It supports search, group and household labels, assignment to existing events, and per-event RSVP filters. New guests require a name and an email address unique within that wedding. Couple admins can email one private RSVP link per guest for all of their assigned events. Adding a guest in the workspace also queues the invitation email. Couple admins can remove guests, which archives their event invitations and revokes the RSVP link. The By event view shows RSVPs for the selected event. Organizer access and group management are planned.
 
-- Planning users can add/edit guests and group them by family side, household, or custom group.
+- New guests require one family side, either Bride’s side or Groom’s side. Household remains optional. Existing group labels remain visible in the directory.
 - Planning users choose which events each guest is invited to.
 - Track RSVP separately for every invited event.
 - Proposed response states: No response, Attending, Not attending. Additional fields remain open.

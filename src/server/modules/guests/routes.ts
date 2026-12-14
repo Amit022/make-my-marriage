@@ -222,7 +222,12 @@ guestRouter.get("/:weddingId/guests", adminGuestRoute(async (req, res, { guests,
 
 guestRouter.post("/:weddingId/guests", adminGuestRoute(async (req, res, { guests, events, invitations, weddingId, weddingName, userId, plannerEmail }) => {
   const input = createGuestRequest.safeParse(req.body);
-  if (!input.success) return fail(res, 400, "VALIDATION_ERROR", "Check the guest details and try again.");
+  if (!input.success) {
+    const message = input.error.issues.some(({ path }) => path[0] === "groupName")
+      ? "Choose Bride’s side or Groom’s side."
+      : "Check the guest details and try again.";
+    return fail(res, 400, "VALIDATION_ERROR", message);
+  }
 
   const { email, sendInvite } = input.data;
   if (email === plannerEmail) return fail(res, 400, "VALIDATION_ERROR", selfInviteMessage);
@@ -243,7 +248,7 @@ guestRouter.post("/:weddingId/guests", adminGuestRoute(async (req, res, { guests
     _id: new ObjectId(), weddingId, displayName: input.data.displayName,
     email, uniqueEmail: email, phone: input.data.phone ?? null,
     groupId: null, householdId: null,
-    groupName: input.data.groupName || null, householdName: input.data.householdName || null,
+    groupName: input.data.groupName, householdName: input.data.householdName || null,
     archivedAt: null, createdAt: now, updatedAt: now, createdBy: userId, updatedBy: userId,
   };
 

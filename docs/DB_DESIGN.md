@@ -267,7 +267,7 @@ Indexes: `{ weddingId: 1, name: 1 }` for groups; `{ weddingId: 1, groupId: 1 }` 
 }
 ```
 
-New guest records reserve the normalized email with a unique partial index for active records, scoped to the wedding. A compatibility lookup also checks older records. The initial guest list uses `{ weddingId: 1, archivedAt: 1, _id: -1 }` for cursor pagination. It stores optional `groupName` and `householdName` labels on the guest until group and household management are introduced. Adding a guest and their selected event invitations is transactional. Private notes from earlier records are retained in storage and excluded from the directory response. Planned indexes: `{ weddingId: 1, archivedAt: 1, displayName: 1 }`; `{ weddingId: 1, groupId: 1, displayName: 1 }`; normalized contact indexes only if needed. Guest contact details and notes are planner-private.
+New guest records reserve the normalized email with a unique partial index for active records, scoped to the wedding. A compatibility lookup also checks older records. The initial guest list uses `{ weddingId: 1, archivedAt: 1, _id: -1 }` for cursor pagination. New records store the required family side in `groupName` and an optional `householdName`. Existing group labels and missing family sides remain readable. Adding a guest and their selected event invitations is transactional. Private notes from earlier records are retained in storage and excluded from the directory response. Planned indexes: `{ weddingId: 1, archivedAt: 1, displayName: 1 }`; `{ weddingId: 1, groupId: 1, displayName: 1 }`; normalized contact indexes only if needed. Guest contact details and notes are planner-private.
 
 ### 4.11 `eventInvitations`
 
