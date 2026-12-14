@@ -211,9 +211,13 @@
   gap: 12px;
 }
 
-.wedding-dialog.event-dialog {
+.wedding-dialog.event-dialog,
+.event-form {
   --event-line: #ded4c7;
   --event-surface: #f4f0e8;
+}
+
+.wedding-dialog.event-dialog {
   width: min(100% - 32px, 710px);
   max-height: calc(100dvh - 32px);
   padding: 0;
@@ -339,6 +343,13 @@
   background: var(--event-surface);
 }
 
+.event-form :is(input, select, textarea):focus-visible {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+
 .event-form textarea {
   min-height: 64px;
   resize: vertical;
@@ -372,6 +383,7 @@
   background: var(--white);
 }
 
+.event-suggestions button:not(:disabled):is(:hover, :focus-visible),
 .event-suggestions button[aria-pressed="true"] {
   border-color: var(--primary);
   background: var(--primary-soft);

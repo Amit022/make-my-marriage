@@ -5,6 +5,7 @@ import { FormSelect } from "../../components/FormSelect.js";
 import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { eventInstant, eventZoneLabel, localEventTime } from "./event-time.js";
+import "./events.css";
 
 export function EventForm({ apiPath, defaultZone, event, onboardingDate, onBack, onCancel, onSaved, onBusy, finishingSetup, onCreate }: {
   onCreate?: (event: EventDetails) => Promise<void>;
