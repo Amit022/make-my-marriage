@@ -172,18 +172,23 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
   }
 
   const confirmation = confirmingSignOut && (
-    <dialog ref={signOutDialog} className="wedding-dialog overview-profile-dialog" aria-labelledby="sign-out-title"
+    <dialog ref={signOutDialog} className="wedding-dialog sign-out-dialog" aria-labelledby="sign-out-title"
       aria-describedby="sign-out-description" onCancel={(event) => {
         event.preventDefault();
         if (!signingOut) closeSignOut();
       }}>
-      <h2 id="sign-out-title">Sign out?</h2>
-      <p id="sign-out-description">Are you sure you want to sign out?</p>
+      <div className="sign-out-dialog-content">
+        <span className="sign-out-dialog-icon"><Icon name="logout" /></span>
+        <div>
+          <h2 id="sign-out-title">Sign out?</h2>
+          <p id="sign-out-description">You’ll need to sign in again to access your wedding workspace.</p>
+        </div>
+      </div>
       {signOutError && <p className="wedding-field-error" role="alert">{signOutError}</p>}
-      <div className="overview-profile-dialog-actions">
+      <div className="sign-out-dialog-actions">
         <button type="button" className="button button-secondary" onClick={closeSignOut} autoFocus disabled={signingOut}>Cancel</button>
         <button type="button" className="button button-primary" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>
-          <LoadingAction pending={signingOut}>Yes, sign out</LoadingAction>
+          <LoadingAction pending={signingOut}>Sign out</LoadingAction>
         </button>
       </div>
     </dialog>

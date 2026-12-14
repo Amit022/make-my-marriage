@@ -1,3 +1,4 @@
+import type { PlannerSession } from "../../../shared/contracts/auth.js";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "../../components/Icon.js";
@@ -65,9 +66,10 @@ export function AuthPage({ route }: { route: FormRoute }) {
     setError("");
     setPending(true);
     try {
-      await authRequest(form.path, resetting ? { ...fields, token } : fields);
+      const session = await authRequest<PlannerSession>(form.path, resetting ? { ...fields, token } : fields);
       if (signingIn || registering) {
-        navigate("/account", { replace: true });
+        navigate(session?.pendingOnboardingWeddingId ? "/onboarding/events"
+          : session?.canCreateWedding && !session.memberships.length ? "/onboarding" : "/account", { replace: true });
         return;
       }
       if (resetting) navigate(route, { replace: true });
