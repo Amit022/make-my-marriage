@@ -781,6 +781,7 @@
 
 .overview-layout-modern .overview-main {
   padding: clamp(18px, 2.55vw, 38px);
+  padding-block-start: clamp(12px, 1.55vw, 24px);
   gap: clamp(10px, 1.05vw, 16px);
 }
 
@@ -834,7 +835,8 @@
 .overview-hero {
   min-height: clamp(163px, 14.5vw, 207px);
   align-items: center;
-  padding: clamp(15px, 1.6vw, 23px) clamp(19px, 2.2vw, 32px);
+  padding-block: clamp(20px, 1.9vw, 29px);
+  padding-inline: clamp(19px, 2.2vw, 32px);
   border: 1px solid var(--overview-line);
   border-radius: 22px;
   background-color: #6d1b2c;
@@ -991,9 +993,23 @@
 
   .overview-layout:has(> main.overview-main) > .overview-sidebar {
     min-height: 0;
+    gap: 10px;
+    padding-block: 14px;
     overflow-y: auto;
     overscroll-behavior-y: contain;
+    scrollbar-width: none;
   }
+
+  .overview-sidebar .overview-navigation-grouped { gap: 9px; }
+  .overview-sidebar .overview-nav-group { gap: 2px; }
+  .overview-sidebar .overview-nav-group > :is(a, .overview-nav-soon) {
+    min-height: 32px;
+    padding-block: 4px;
+  }
+
+  .overview-layout-modern .overview-wedding-card { padding-block: 10px; }
+  .overview-layout-modern .overview-guest-card { padding-block-start: 4px; }
+  .overview-layout-modern .overview-guest-card > div { padding-block: 11px; gap: 5px; }
 
   .overview-layout > .overview-topbar {
     position: relative;

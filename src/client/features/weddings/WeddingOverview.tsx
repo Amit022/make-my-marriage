@@ -26,7 +26,6 @@ const navigation = [
     ["schedule", "Day-of Schedule", ""],
     ["celebration", "Rituals & Ceremonies", ""],
     ["location_on", "Venue & Decor", ""],
-    ["table_restaurant", "Seating & Tables", ""],
     ["bed", "Travel & Stays", ""],
   ]],
   ["Guests & invitations", [
@@ -56,7 +55,7 @@ const sampleTasks = [
 ];
 const sampleNavBadges: Record<string, string> = {
   Events: "4", Tasks: "3 open", "Day-of Schedule": "6 cues", "Rituals & Ceremonies": "8",
-  "Venue & Decor": "3", "Seating & Tables": "18", "Travel & Stays": "24",
+  "Venue & Decor": "3", "Travel & Stays": "24",
   "Guests & RSVPs": "184/220", "Wedding Page": "Live", "Budget & Vendors": "58%", Organizers: "Admin",
 };
 
