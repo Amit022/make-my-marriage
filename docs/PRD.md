@@ -49,6 +49,7 @@ A guest opens a wedding or invitation link. Guests receiving a new email invitat
 | Delete events | Yes | No | No |
 | Create, assign, edit, complete tasks | Yes | Yes | No |
 | Manage guest list and event invitations | Yes | Yes | No |
+| Remove guests | Yes | No | No |
 | Record an RSVP received offline | Yes | Yes | No |
 | Submit/update own scoped RSVP | On behalf of guest | On behalf of guest | Yes, without account |
 | Manage expenses, vendors, and payments | Yes | Yes | No |
@@ -180,7 +181,7 @@ The guest directory lets couple admins list and add guests while keeping the sha
 ### 7.8 YouTube Live
 
 - Authorized planning users can save a YouTube Live URL against a wedding event and choose whether it is visible to guests.
-- The guest page provides **Watch on YouTube** and opens the YouTube URL.
+- Planners can open or copy the YouTube URL and share it directly with invited guests. Guest RSVP pages do not display the stream.
 - Show a clear state when no link is set, the stream is upcoming/live/ended, or the link is unavailable.
 - No video is hosted or embedded by the app in the MVP.
 

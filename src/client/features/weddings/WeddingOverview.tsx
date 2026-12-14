@@ -107,7 +107,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
           {navigation.map(([icon, label, id], index) => {
             const active = eventPage ? id === "events" : guestPage ? id === "guests" : index === 0;
             const content = <><Icon name={icon} /> {label}</>;
-            if (role === "organizer" && id !== "events") return <span key={label} className="overview-nav-soon">{content}</span>;
+            if (role === "organizer" && id !== "events" && id !== "guests") return <span key={label} className="overview-nav-soon">{content}</span>;
             if (id === "guests" || id === "events" || index === 0) {
               const path = id === "guests" ? guestsPath : id === "events" ? eventsPath : workspacePath;
               return <Link key={label} to={path}
@@ -148,7 +148,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
       </header>
 
       <main className="overview-main" id="wedding-overview">
-        {eventPage ? <EventsWorkspace wedding={wedding} page={eventPage} admin={role === "admin"} /> : guestPage ? <GuestWorkspace weddingId={wedding.id} page={guestPage} /> : <>
+        {eventPage ? <EventsWorkspace wedding={wedding} page={eventPage} admin={role === "admin"} /> : guestPage ? <GuestWorkspace weddingId={wedding.id} page={guestPage} admin={role === "admin"} /> : <>
           <header className="overview-heading">
             <div>
               <div className="overview-kicker">

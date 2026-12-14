@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { GuestEventStream } from "./event.js";
 
 export const guestResponseStatuses = ["no_response", "attending", "not_attending", "maybe"] as const;
 export type GuestResponseStatus = typeof guestResponseStatuses[number];
@@ -75,7 +74,7 @@ export interface GuestInvitationDetails {
 export interface GuestRsvpPage {
   weddingName: string;
   guestName: string;
-  events: (GuestEvent & { response: GuestResponseStatus; endsAt?: string | null; guestNotes?: string; stream?: GuestEventStream })[];
+  events: (GuestEvent & { response: GuestResponseStatus; endsAt?: string | null; guestNotes?: string })[];
 }
 
 export const guestSignupRequest = rsvpLinkRequest.extend({ password: z.string().min(1) }).strict();

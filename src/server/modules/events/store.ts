@@ -1,5 +1,5 @@
 import type { ObjectId } from "mongodb";
-import { eventStreamRequest, type EventDetails, type EventStream, type GuestEventStream, type WeddingEvent } from "../../../shared/contracts/event.js";
+import { type EventDetails, type EventStream, type WeddingEvent } from "../../../shared/contracts/event.js";
 import { getDatabase } from "../../infrastructure/mongodb/client.js";
 
 export interface WeddingEventRecord extends Omit<EventDetails, "startsAt" | "endsAt"> {
@@ -41,11 +41,4 @@ export function eventDetails(record: WeddingEventRecord): WeddingEvent {
     location: { name: location?.name ?? "", address: location?.address ?? null, mapUrl: location?.mapUrl ?? null },
     description: description ?? "", guestNotes: guestNotes ?? "", revision: revision ?? 0, stream: record.stream,
   };
-}
-
-export function guestEventStream(value: unknown): GuestEventStream | undefined {
-  const stream = eventStreamRequest.safeParse(value);
-  if (!stream.success || stream.data.visibility !== "visible") return undefined;
-  const { state, youtubeUrl } = stream.data;
-  return { state, ...(state === "live" || state === "upcoming" ? { watchUrl: youtubeUrl } : {}) };
 }

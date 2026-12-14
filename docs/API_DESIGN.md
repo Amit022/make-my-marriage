@@ -226,15 +226,15 @@ Admin/organizer. Request `{ "name": "Bride's family", "kind": "custom" }`.
 
 ### `GET /weddings/:weddingId/guests`
 
-Wedding admin. Returns up to 50 active guests, newest first, as `{ "guests": [...], "total": number, "nextCursor": string | null }`. Supports `cursor`, `search` (name, email, or phone), `group`, and `household`. Supplying `eventId` limits the results to that active event’s invitees and adds `rsvpCounts` for the event. The optional `status` narrows the displayed invitees without changing the event totals.
+Wedding admin or organizer. Returns up to 50 active guests, newest first, as `{ "guests": [...], "total": number, "nextCursor": string | null }`. Supports `cursor`, `search` (name, email, or phone), `group`, and `household`. Supplying `eventId` limits the results to that active event’s invitees and adds `rsvpCounts` for the event. The optional `status` narrows the displayed invitees without changing the event totals.
 
 ### `GET /weddings/:weddingId/guests/options`
 
-Wedding admin. Returns active events with date, time zone, and venue, plus the directory’s group and household labels.
+Wedding admin or organizer. Returns active events with date, time zone, and venue, plus the directory’s group and household labels.
 
 ### `POST /weddings/:weddingId/guests`
 
-Wedding admin. Request:
+Wedding admin or organizer. Request:
 ```json
 {
   "displayName": "Guest name",
@@ -246,7 +246,7 @@ Wedding admin. Request:
   "sendInvite": false
 }
 ```
-A display name, valid email address, and family side (`groupName` equal to `Bride’s side` or `Groom’s side`) are required for new guests. An active guest email must be unique within its wedding. Duplicate creates return `409 CONFLICT`. Planners cannot add or send an invitation to their own account email as a guest. Response `201` returns the planner guest summary: `id`, `displayName`, `email`, `phone`, `groupName`, `householdName`, and `eventIds`. Event assignment is restricted to active events in the same wedding. The Add guest UI sends `sendInvite: true` and leaves event assignment for later. The API creates the guest, assignments, and queued email atomically. Clients may omit `sendInvite` to create a guest without email delivery.
+A display name, valid email address, and family side (`groupName` equal to `Bride’s side` or `Groom’s side`) are required for new guests. An active guest email must be unique within its wedding. Duplicate creates return `409 CONFLICT`. Planners cannot add or send an invitation to their own account email as a guest. Response `201` returns the planner guest summary: `id`, `displayName`, `email`, `phone`, `groupName`, `householdName`, and `eventIds`. Event assignment is restricted to active events in the same wedding. The Add guest UI sends `sendInvite: true` and includes the selected event when opened from Event Details or a specific event’s guest list. The API creates the guest, assignments, and queued email atomically. Clients may omit `sendInvite` to create a guest without email delivery.
 
 ### `PATCH /weddings/:weddingId/guests/:guestId`
 
@@ -266,7 +266,7 @@ Admin/organizer. Remove invitation; retain RSVP/audit behavior according to rete
 
 ### `POST /weddings/:weddingId/guests/:guestId/send-invite`
 
-Wedding admin. Sends or queues email for an existing guest with an email address. An event assignment is optional. Returns `200` with status `sent` or `failed` after a direct delivery attempt, or `202` with status `queued`. The create response also includes `inviteStatus` when email was requested. Guest list rows include delivery status and per-event replies. Retry queued or failed delivery on the same guest row.
+Wedding admin or organizer. Sends or queues email for an existing guest with an email address. An event assignment is optional. Returns `200` with status `sent` or `failed` after a direct delivery attempt, or `202` with status `queued`. The create response also includes `inviteStatus` when email was requested. Guest list rows include delivery status and per-event replies. Retry queued or failed delivery on the same guest row.
 
 ### Email invitation acceptance and RSVP
 
@@ -346,7 +346,7 @@ Guest-facing schedule projection is disabled until visibility is decided.
 
 - `PUT /weddings/:weddingId/events/:eventId/youtube-live` — admin/organizer; `{ "youtubeUrl": "https://www.youtube.com/...", "visibility": "hidden|visible", "state": "upcoming|live|ended|unavailable" }`.
 - `DELETE /weddings/:weddingId/events/:eventId/youtube-live` — admin/organizer.
-- Stream status is set by the planner. Invited guests see the status only when visibility is enabled. The guest projection includes `watchUrl` for live and upcoming streams; the client opens YouTube externally.
+- Stream status and intended visibility are planner settings. Planners share the YouTube URL directly. Guest RSVP responses omit livestream settings and URLs.
 
 ### Manual share links
 

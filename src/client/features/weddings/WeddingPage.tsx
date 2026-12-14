@@ -227,7 +227,7 @@ function WeddingDashboard({ weddingId, editing, onCloseEditor, profile, settings
     );
   }
 
-  if (role === "organizer" && !eventPage) return <Navigate to={`/weddings/${weddingId}/events`} replace />;
+  if (role === "organizer" && !eventPage && !guestPage) return <Navigate to={`/weddings/${weddingId}/events`} replace />;
 
   return (
     <>

@@ -248,7 +248,7 @@ sequenceDiagram
 ### 8.6 YouTube Live
 
 - Planner saves YouTube Live URL against event and sets guest availability.
-- Guest-facing **Watch on YouTube** opens the URL externally.
+- Planners copy and share the YouTube URL directly with invited guests. The link opens YouTube without routing guests through the planning workspace.
 - Unavailable stream must not break event information, RSVP, or gallery.
 
 ### 8.7 Budget/vendor/payment

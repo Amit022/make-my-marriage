@@ -6,7 +6,6 @@ import {
   createGuestRequest, guestInviteDecisionRequest, guestReplyRequest, guestSignupRequest, guestResponseStatuses, rsvpLinkRequest, type GuestEvent, type GuestInviteDecision, type GuestResponseStatus, type GuestSummary,
 } from "../../../shared/contracts/guest.js";
 import { getDatabase, getMongoClient } from "../../infrastructure/mongodb/client.js";
-import { guestEventStream } from "../events/store.js";
 import { createSession, fail, privateRequests, resolvePlanner, setSessionCookie } from "../auth/session.js";
 import { authMailSettings } from "../auth/config.js";
 import { createToken, hashPassword, hashToken } from "../auth/credentials.js";
@@ -101,7 +100,7 @@ function eventSummary(event: WeddingEvent): GuestEvent {
 type GuestParams = { weddingId: string; guestId?: string };
 type GuestContext = Awaited<ReturnType<typeof initializeGuests>> & { weddingId: ObjectId; weddingName: string; userId: ObjectId; plannerEmail: string };
 
-function adminGuestRoute(handler: (req: Request<GuestParams>, res: Response, context: GuestContext) => Promise<void>): RequestHandler<GuestParams> {
+function plannerGuestRoute(handler: (req: Request<GuestParams>, res: Response, context: GuestContext) => Promise<void>, adminOnly = false): RequestHandler<GuestParams> {
   return async (req, res) => {
     const user = await resolvePlanner(req);
     if (!user) return fail(res, 401, "UNAUTHENTICATED", "Sign in to continue.");
@@ -111,7 +110,9 @@ function adminGuestRoute(handler: (req: Request<GuestParams>, res: Response, con
     const { memberships, weddings } = await getWeddingStore();
     const membership = await memberships.findOne({ weddingId, userId: user._id, status: "active" });
     if (!membership) return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
-    if (membership.role !== "admin") return fail(res, 403, "FORBIDDEN", "Only wedding admins can manage the guest list.");
+    if (membership.role !== "admin" && (adminOnly || membership.role !== "organizer")) {
+      return fail(res, 403, "FORBIDDEN", adminOnly ? "Only wedding admins can remove guests." : "Only wedding planners can manage guests.");
+    }
     const wedding = await weddings.findOne({ _id: weddingId }, { projection: { displayName: 1 } });
     if (!wedding) {
       return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
@@ -135,7 +136,7 @@ const selfInviteMessage = "You can’t add your own email address as a guest.";
 const pageSize = 50;
 export const guestRouter = Router();
 
-guestRouter.get("/:weddingId/guests/options", adminGuestRoute(async (_req, res, { guests, events, weddingId }) => {
+guestRouter.get("/:weddingId/guests/options", plannerGuestRoute(async (_req, res, { guests, events, weddingId }) => {
   const scope = { weddingId, archivedAt: null };
   const [groups, households, availableEvents] = await Promise.all([
     guests.distinct("groupName", { ...scope, groupName: { $type: "string" } }),
@@ -149,7 +150,7 @@ guestRouter.get("/:weddingId/guests/options", adminGuestRoute(async (_req, res, 
   });
 }));
 
-guestRouter.get("/:weddingId/guests", adminGuestRoute(async (req, res, { guests, events, invitations, weddingId }) => {
+guestRouter.get("/:weddingId/guests", plannerGuestRoute(async (req, res, { guests, events, invitations, weddingId }) => {
   const input = guestQuery.safeParse(req.query);
   if (!input.success) return fail(res, 400, "VALIDATION_ERROR", "Check the guest list filters and try again.");
   const { cursor, eventId, search, group, household, status } = input.data;
@@ -224,7 +225,7 @@ guestRouter.get("/:weddingId/guests", adminGuestRoute(async (req, res, { guests,
     nextCursor: records.length > pageSize ? page[page.length - 1].id : null });
 }));
 
-guestRouter.post("/:weddingId/guests", adminGuestRoute(async (req, res, { guests, events, invitations, weddingId, weddingName, userId, plannerEmail }) => {
+guestRouter.post("/:weddingId/guests", plannerGuestRoute(async (req, res, { guests, events, invitations, weddingId, weddingName, userId, plannerEmail }) => {
   const input = createGuestRequest.safeParse(req.body);
   if (!input.success) {
     const message = input.error.issues.some(({ path }) => path[0] === "groupName")
@@ -302,7 +303,7 @@ guestRouter.post("/:weddingId/guests", adminGuestRoute(async (req, res, { guests
   res.status(201).json(summary);
 }));
 
-guestRouter.delete("/:weddingId/guests/:guestId", adminGuestRoute(async (req, res, { guests, invitations, weddingId, userId }) => {
+guestRouter.delete("/:weddingId/guests/:guestId", plannerGuestRoute(async (req, res, { guests, invitations, weddingId, userId }) => {
   if (!req.params.guestId || !ObjectId.isValid(req.params.guestId)) {
     return fail(res, 404, "NOT_FOUND", "Guest not found.");
   }
@@ -335,7 +336,7 @@ guestRouter.delete("/:weddingId/guests/:guestId", adminGuestRoute(async (req, re
 
   if (!found) return fail(res, 404, "NOT_FOUND", "Guest not found.");
   res.sendStatus(204);
-}));
+}, true));
 
 async function allowInvitationEmail(weddingId: ObjectId, res: Response) {
   const limit = await consumeRateLimit("guest-email:wedding", weddingId.toHexString(), 100);
@@ -346,7 +347,7 @@ async function allowInvitationEmail(weddingId: ObjectId, res: Response) {
   return limit.allowed;
 }
 
-guestRouter.post("/:weddingId/guests/:guestId/send-invite", adminGuestRoute(async (req, res, { guests, weddingId, weddingName, plannerEmail }) => {
+guestRouter.post("/:weddingId/guests/:guestId/send-invite", plannerGuestRoute(async (req, res, { guests, weddingId, weddingName, plannerEmail }) => {
   const id = req.params.guestId;
   if (typeof id !== "string" || !ObjectId.isValid(id)) return fail(res, 404, "NOT_FOUND", "Guest not found.");
   const guestId = new ObjectId(id);
@@ -525,7 +526,6 @@ guestRsvpRouter.post("/read", async (req, res) => {
     ...(grant.requiresAccount ? { invitation } : {}),
     events: invitedEvents.map((event) => ({
     ...eventSummary(event), endsAt: event.endsAt?.toISOString() ?? null, guestNotes: event.guestNotes,
-    stream: guestEventStream(event.stream),
     response: byEvent.get(event._id.toHexString()) ?? "no_response",
   })) });
 });

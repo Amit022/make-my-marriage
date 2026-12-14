@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { eventStreamRequest, type EventStream, type GuestEventStream, type WeddingEvent, type WeddingEventDetails } from "../../../shared/contracts/event.js";
+import { eventStreamRequest, type WeddingEvent, type WeddingEventDetails } from "../../../shared/contracts/event.js";
 import { Icon } from "../../components/Icon.js";
 import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { eventDayLabel, eventTimeLabel, eventZoneLabel, localEventTime } from "./event-time.js";
-import { StreamStatus } from "./StreamStatus.js";
 
 const streamChoices = [
   ["live", "Live"], ["upcoming", "Upcoming"], ["ended", "Ended"], ["none", "No link"], ["unavailable", "Unavailable"],
@@ -24,7 +23,8 @@ export function EventDetailPage({ event, base, admin, onDelete, onStreamSaved }:
     .formatToParts(new Date(event.startsAt)).find(({ type }) => type === "timeZoneName")?.value;
   const counts = event.rsvpCounts;
   const invited = Object.values(counts).reduce((total, count) => total + count, 0);
-  const guestPath = `${base.replace(/\/events$/, "/guests")}?eventId=${encodeURIComponent(event.id)}`;
+  const guestPath = base.replace(/\/events$/, "/guests");
+  const eventQuery = `?eventId=${encodeURIComponent(event.id)}`;
   return (
     <article className="event-details" aria-labelledby="event-heading">
       <Link className="event-detail-back" to={base}><Icon name="arrow_back" /> Back to events</Link>
@@ -64,7 +64,8 @@ export function EventDetailPage({ event, base, admin, onDelete, onStreamSaved }:
             <header><h3>Guests &amp; RSVPs</h3><Icon name="group" /></header>
             <strong>{invited} invited</strong>
             <p>{counts.attending} attending · {counts.no_response} awaiting · {counts.not_attending} declined{counts.maybe ? ` · ${counts.maybe} maybe` : ""}</p>
-            {admin && <Link to={guestPath}>Open By event <Icon name="arrow_forward" /></Link>}
+            <Link to={guestPath + eventQuery}>Open By event <Icon name="arrow_forward" /></Link>
+            <Link to={`${guestPath}/new${eventQuery}`}><Icon name="person_add" /> Add guest</Link>
           </section>
           {([
             ["Tasks", "task_alt"],
@@ -95,9 +96,18 @@ function StreamSettings({ event, path, onSaved }: {
   const parsed = eventStreamRequest.safeParse({ youtubeUrl: youtubeUrl.trim(), visibility: visible ? "visible" : "hidden", state });
   const changed = state !== (event.stream?.state ?? "none")
     || (state !== "none" && (youtubeUrl.trim() !== (event.stream?.youtubeUrl ?? "") || visible !== (event.stream?.visibility === "visible")));
-  const preview: GuestEventStream | undefined = parsed.success && visible
-    ? { state: parsed.data.state, watchUrl: parsed.data.state === "live" || parsed.data.state === "upcoming" ? parsed.data.youtubeUrl : undefined }
-    : undefined;
+  const watchUrl = parsed.success ? parsed.data.youtubeUrl : undefined;
+
+  async function copyLink(url: string) {
+    setError("");
+    setMessage("");
+    try {
+      await navigator.clipboard.writeText(url);
+      setMessage("YouTube link copied.");
+    } catch {
+      setError("Couldn’t copy the link. Select and copy the URL from the field.");
+    }
+  }
 
   async function save(submission: FormEvent<HTMLFormElement>) {
     submission.preventDefault();
@@ -142,18 +152,24 @@ function StreamSettings({ event, path, onSaved }: {
       <div className="event-stream-grid">
         <div className="event-stream-fields">
           <label htmlFor="event-youtube-url">YouTube Live URL</label>
+          <div className="event-stream-url">
           <input id="event-youtube-url" type="url" value={youtubeUrl} placeholder="https://www.youtube.com/live/…"
             disabled={saving} onChange={(change) => {
               setUrl(change.target.value);
               setMessage("");
               if (state === "none" && change.target.value) setState("upcoming");
             }} />
+          <button className="button button-secondary" type="button" disabled={!watchUrl || saving}
+            aria-label="Copy YouTube link" title="Copy YouTube link" onClick={() => watchUrl && void copyLink(watchUrl)}>
+            <Icon name="content_copy" />
+          </button>
+          </div>
           <label className="event-stream-visibility">
             <input type="checkbox" checked={visible} disabled={state === "none" || saving} onChange={(change) => {
               setVisible(change.target.checked);
               setMessage("");
             }} />
-            Visible to guests invited to {event.name}
+            Share only with guests invited to {event.name}
           </label>
           {changed && <button className="button button-primary" type="submit" disabled={saving} aria-busy={saving}>
             <LoadingAction pending={saving}>Save livestream</LoadingAction>
@@ -162,14 +178,14 @@ function StreamSettings({ event, path, onSaved }: {
           {message && <p role="status">{message}</p>}
         </div>
 
-        <aside className="event-stream-preview" aria-label="Guest view preview">
-          <p>Guest view preview</p>
+        <aside className="event-stream-preview" aria-label="Livestream sharing">
+          <p>Livestream sharing</p>
           <div>
             <h3>{event.name}</h3>
-            {event.guestNotes && <p>{event.guestNotes}</p>}
-            {preview ? <StreamStatus stream={preview} /> : (
-              <p>{state === "none" ? "No livestream link added." : visible ? "Add a valid link to preview the stream." : "Livestream hidden from guests."}</p>
-            )}
+            <p>{visible ? "Share the copied YouTube link only with guests invited to this event." : "Keep the stream link private until you’re ready to share it."}</p>
+            {watchUrl && <a className="button button-primary" href={watchUrl} target="_blank" rel="noreferrer">
+              <Icon name="play_circle" /> Watch on YouTube
+            </a>}
           </div>
         </aside>
       </div>

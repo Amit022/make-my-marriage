@@ -19,7 +19,6 @@ export const eventStreamRequest = z.object({
   state: z.enum(eventStreamStates),
 }).strict();
 export type EventStream = z.infer<typeof eventStreamRequest>;
-export type GuestEventStream = { state: EventStream["state"]; watchUrl?: string };
 
 export const eventSuggestions = [
   { type: "mehendi", name: "Mehendi" },

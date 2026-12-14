@@ -42,11 +42,13 @@ function eventDate(event: GuestEvent) {
   return `${day} · ${time}`;
 }
 
-export function GuestWorkspace({ weddingId, page }: { weddingId: string; page: GuestPage }) {
+export function GuestWorkspace({ weddingId, page, admin }: { weddingId: string; page: GuestPage; admin: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
   const signIn = useEffectEvent(() => navigate("/sign-in", { replace: true }));
   const showToast = useWorkspaceToast();
+  const [params] = useSearchParams();
+  const eventId = params.get("eventId") ?? undefined;
   const guestPath = `/weddings/${encodeURIComponent(weddingId)}/guests`;
   const [options, setOptions] = useState<GuestOptions>();
   const [optionsFailed, setOptionsFailed] = useState(false);
@@ -109,13 +111,13 @@ export function GuestWorkspace({ weddingId, page }: { weddingId: string; page: G
           <h1 ref={heading} tabIndex={-1} id="guest-title">Guests</h1>
           <p>Manage your guest list and see who’s invited to each event.</p>
         </div>
-        <Link className="button button-primary guest-add" to={`${guestPath}/new`}><Icon name="add" /> Add guest</Link>
+        <Link className="button button-primary guest-add" to={`${guestPath}/new${eventId ? `?eventId=${encodeURIComponent(eventId)}` : ""}`}><Icon name="add" /> Add guest</Link>
       </header>
-      <GuestDirectory guestPath={guestPath} options={options} optionsFailed={optionsFailed} retryOptions={retryOptions} revision={listRevision} onRetryInvite={retryInvite} onRemoved={(guest) => {
+      <GuestDirectory admin={admin} guestPath={guestPath} options={options} optionsFailed={optionsFailed} retryOptions={retryOptions} revision={listRevision} onRetryInvite={retryInvite} onRemoved={(guest) => {
         setListRevision((count) => count + 1);
         showToast({ tone: "success", message: `${guest.displayName} was removed.` });
       }} />
-      {page === "new" && <AddGuest guestPath={guestPath} options={options} onSaved={(guest) => {
+      {page === "new" && <AddGuest eventId={eventId} guestPath={guestPath} options={options} onSaved={(guest) => {
         setListRevision((count) => count + 1);
         showInviteResult(guest.inviteStatus, guest);
       }} />}
@@ -123,11 +125,11 @@ export function GuestWorkspace({ weddingId, page }: { weddingId: string; page: G
   );
 }
 
-function GuestDirectory({ guestPath, options, optionsFailed, retryOptions, revision, onRemoved, onRetryInvite }: {
-  guestPath: string; options?: GuestOptions; optionsFailed: boolean; retryOptions: () => void; revision: number; onRemoved: (guest: GuestSummary) => void;
+function GuestDirectory({ admin, guestPath, options, optionsFailed, retryOptions, revision, onRemoved, onRetryInvite }: {
+  admin: boolean; guestPath: string; options?: GuestOptions; optionsFailed: boolean; retryOptions: () => void; revision: number; onRemoved: (guest: GuestSummary) => void;
   onRetryInvite: (guest: GuestSummary) => Promise<void>;
 }) {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const linkedEvent = params.get("eventId");
   const [view, setView] = useState<GuestView>(linkedEvent ? "event" : "all");
   const [preview, setPreview] = useState<Preview>("live");
@@ -150,6 +152,10 @@ function GuestDirectory({ guestPath, options, optionsFailed, retryOptions, revis
     const timer = window.setTimeout(() => setSearchQuery(search.trim()), 250);
     return () => window.clearTimeout(timer);
   }, [search]);
+
+  function selectEvent(id?: string) {
+    if (!isPreview) setParams(id ? { eventId: id } : {}, { replace: true });
+  }
 
   function switchPreview(mode: Preview) {
     setPreview(mode);
@@ -195,15 +201,15 @@ function GuestDirectory({ guestPath, options, optionsFailed, retryOptions, revis
       <>
         <div className="guest-list-toolbar">
           <div className="guest-tabs" role="group" aria-label="Guest list view">
-            <button type="button" aria-pressed={view === "all"} onClick={() => setView("all")}>All guests</button>
-            <button type="button" aria-pressed={view === "event"} onClick={() => setView("event")}>By event</button>
+            <button type="button" aria-pressed={view === "all"} onClick={() => { setView("all"); selectEvent(); }}>All guests</button>
+            <button type="button" aria-pressed={view === "event"} onClick={() => { setView("event"); selectEvent(event?.id); }}>By event</button>
           </div>
           {view === "all" && result && <span role="status">Showing {result.guests.length} of {result.total} guests</span>}
           {isPreview && <span className="guest-preview-label">Sample data</span>}
         </div>
         {filters}
         {view === "event" && event && <EventFilters event={event} options={lists?.events ?? []} counts={result?.rsvpCounts}
-          status={status} onEvent={(id) => { setEventId(id); setStatus(undefined); }} onStatus={setStatus} />}
+          status={status} onEvent={(id) => { setEventId(id); selectEvent(id); setStatus(undefined); }} onStatus={setStatus} />}
         {view === "event" && !event && (lists || optionsFailed ? (
           <div className="guest-card guest-empty">
             <span className="guest-empty-icon"><Icon name="event" /></span>
@@ -221,7 +227,7 @@ function GuestDirectory({ guestPath, options, optionsFailed, retryOptions, revis
           </div>
         </LoadingSkeleton>)}
         {loading && !result && <GuestTableSkeleton byEvent={view === "event"} />}
-        {result && <GuestTable result={result} events={lists?.events ?? []} byEvent={view === "event"} guestPath={guestPath} onRemove={setGuestToRemove} onRetryInvite={isPreview ? undefined : onRetryInvite} />}
+        {result && <GuestTable result={result} events={lists?.events ?? []} eventId={view === "event" && !isPreview ? event?.id : undefined} byEvent={view === "event"} guestPath={guestPath} onRemove={admin ? setGuestToRemove : undefined} onRetryInvite={isPreview ? undefined : onRetryInvite} />}
         {loadMore && <button className="button button-secondary guest-load-more" type="button" disabled={loading} aria-busy={loading} onClick={loadMore}>
           <LoadingAction pending={loading}>Load more guests</LoadingAction>
         </button>}
@@ -378,8 +384,8 @@ function EventFilters({ event, options, counts, status, onEvent, onStatus }: {
   );
 }
 
-function GuestTable({ result, events, byEvent, guestPath, onRemove, onRetryInvite }: {
-  result: GuestList; events: GuestEvent[]; byEvent: boolean; guestPath: string; onRemove: (guest: GuestSummary) => void;
+function GuestTable({ result, events, eventId, byEvent, guestPath, onRemove, onRetryInvite }: {
+  result: GuestList; events: GuestEvent[]; eventId?: string; byEvent: boolean; guestPath: string; onRemove?: (guest: GuestSummary) => void;
   onRetryInvite?: (guest: GuestSummary) => Promise<void>;
 }) {
   const [retrying, setRetrying] = useState<string>();
@@ -389,7 +395,7 @@ function GuestTable({ result, events, byEvent, guestPath, onRemove, onRetryInvit
       <span className="guest-empty-icon"><Icon name={hasRecords ? "search_off" : "group"} /></span>
       <h2>{hasRecords ? "No guests match these filters" : byEvent ? "No guests invited to this event" : "Add your first guest"}</h2>
       <p>{hasRecords ? "Try adjusting your filters." : "Start with a name and email address. You can assign events later."}</p>
-      {!hasRecords && <Link className="button button-primary guest-add" to={`${guestPath}/new`}><Icon name="add" /> Add guest</Link>}
+      {!hasRecords && <Link className="button button-primary guest-add" to={`${guestPath}/new${eventId ? `?eventId=${encodeURIComponent(eventId)}` : ""}`}><Icon name="add" /> Add guest</Link>}
     </div>;
   }
 
@@ -435,8 +441,8 @@ function GuestTable({ result, events, byEvent, guestPath, onRemove, onRetryInvit
                         try { await onRetryInvite(guest); } finally { setRetrying(undefined); }
                       }}>{retrying === guest.id ? "Sending…" : "Retry invite"}</button>
                   )}
-                  <button type="button" className="guest-remove-button" aria-label={`Remove ${guest.displayName}`}
-                    onClick={() => onRemove(guest)}><Icon name="person_remove" /> Remove</button>
+                  {onRemove && <button type="button" className="guest-remove-button" aria-label={`Remove ${guest.displayName}`}
+                    onClick={() => onRemove(guest)}><Icon name="person_remove" /> Remove</button>}
                 </td>
               </tr>
             );
@@ -500,7 +506,7 @@ function RemoveGuestDialog({ guest, guestPath, onCancel, onRemoved }: {
   );
 }
 
-function AddGuest({ guestPath, options, onSaved }: { guestPath: string; options?: GuestOptions; onSaved: (guest: GuestSummary) => void }) {
+function AddGuest({ eventId, guestPath, options, onSaved }: { eventId?: string; guestPath: string; options?: GuestOptions; onSaved: (guest: GuestSummary) => void }) {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -514,7 +520,7 @@ function AddGuest({ guestPath, options, onSaved }: { guestPath: string; options?
 
   function close() {
     dialog.current?.close();
-    navigate(guestPath, { replace: true });
+    navigate(eventId ? `${guestPath}?eventId=${encodeURIComponent(eventId)}` : guestPath, { replace: true });
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -525,7 +531,7 @@ function AddGuest({ guestPath, options, onSaved }: { guestPath: string; options?
     const input = createGuestRequest.safeParse({
       displayName: value("displayName"), email: value("email"), phone: value("phone") || null,
       groupName: value("groupName"), householdName: value("householdName") || null,
-      sendInvite: true,
+      eventIds: eventId ? [eventId] : [], sendInvite: true,
     });
     if (!input.success) {
       const field = input.error.issues[0]?.path[0];
@@ -589,7 +595,7 @@ function AddGuest({ guestPath, options, onSaved }: { guestPath: string; options?
           {error && <p className="wedding-field-error" role="alert">{error}</p>}
         </div>
         <div className="guest-form-actions">
-          <p><Icon name="info" /> You can assign events later.</p>
+          <p><Icon name="info" /> {eventId ? "This guest will be invited to the selected event." : "You can assign events later."}</p>
           <button className="button button-secondary" type="button" disabled={saving} onClick={close}>Cancel</button>
           <button className="button button-primary" type="submit" disabled={saving} aria-busy={saving}>
             <LoadingAction pending={saving}>Save &amp; send invite</LoadingAction>
