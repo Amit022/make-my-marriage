@@ -6,6 +6,7 @@ import {
   createGuestRequest, guestInviteDecisionRequest, guestReplyRequest, guestSignupRequest, guestResponseStatuses, rsvpLinkRequest, type GuestEvent, type GuestInviteDecision, type GuestResponseStatus, type GuestSummary,
 } from "../../../shared/contracts/guest.js";
 import { getDatabase, getMongoClient } from "../../infrastructure/mongodb/client.js";
+import { guestEventStream } from "../events/store.js";
 import { createSession, fail, privateRequests, resolvePlanner, setSessionCookie } from "../auth/session.js";
 import { authMailSettings } from "../auth/config.js";
 import { createToken, hashPassword, hashToken } from "../auth/credentials.js";
@@ -37,6 +38,7 @@ interface WeddingEvent {
   timeZone: string;
   location?: { name?: string | null };
   guestNotes?: string;
+  stream?: unknown;
   deletedAt: Date | null;
 }
 
@@ -523,6 +525,7 @@ guestRsvpRouter.post("/read", async (req, res) => {
     ...(grant.requiresAccount ? { invitation } : {}),
     events: invitedEvents.map((event) => ({
     ...eventSummary(event), endsAt: event.endsAt?.toISOString() ?? null, guestNotes: event.guestNotes,
+    stream: guestEventStream(event.stream),
     response: byEvent.get(event._id.toHexString()) ?? "no_response",
   })) });
 });

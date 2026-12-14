@@ -175,7 +175,7 @@ Response `201` with saved event.
 
 ### `GET /weddings/:weddingId/events/:eventId`
 
-Member only, wedding-scoped.
+Member only, wedding-scoped. Returns the event details, any saved livestream settings, and counts of active guest invitations by RSVP response.
 
 ### `PATCH /weddings/:weddingId/events/:eventId`
 
@@ -344,9 +344,9 @@ Guest-facing schedule projection is disabled until visibility is decided.
 
 ### Event stream
 
-- `PUT /weddings/:weddingId/events/:eventId/youtube-live` — admin/organizer; `{ "youtubeUrl": "https://www.youtube.com/...", "visibility": "hidden|visible", "state": "upcoming|live|ended" }`.
+- `PUT /weddings/:weddingId/events/:eventId/youtube-live` — admin/organizer; `{ "youtubeUrl": "https://www.youtube.com/...", "visibility": "hidden|visible", "state": "upcoming|live|ended|unavailable" }`.
 - `DELETE /weddings/:weddingId/events/:eventId/youtube-live` — admin/organizer.
-- Guest projection returns `watchUrl` only when visible. Client opens YouTube externally.
+- Stream status is set by the planner. Invited guests see the status only when visibility is enabled. The guest projection includes `watchUrl` for live and upcoming streams; the client opens YouTube externally.
 
 ### Manual share links
 

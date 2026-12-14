@@ -1,0 +1,178 @@
+import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { eventStreamRequest, type EventStream, type GuestEventStream, type WeddingEvent, type WeddingEventDetails } from "../../../shared/contracts/event.js";
+import { Icon } from "../../components/Icon.js";
+import { LoadingAction } from "../../components/LoadingSkeleton.js";
+import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
+import { eventDayLabel, eventTimeLabel, eventZoneLabel, localEventTime } from "./event-time.js";
+import { StreamStatus } from "./StreamStatus.js";
+
+const streamChoices = [
+  ["live", "Live"], ["upcoming", "Upcoming"], ["ended", "Ended"], ["none", "No link"], ["unavailable", "Unavailable"],
+] as const;
+type StreamChoice = (typeof streamChoices)[number][0];
+
+export function EventDetailPage({ event, base, admin, onDelete, onStreamSaved }: {
+  event: WeddingEventDetails; base: string; admin: boolean;
+  onDelete: () => void; onStreamSaved: (event: WeddingEvent) => void;
+}) {
+  const day = localEventTime(event.startsAt, event.timeZone).date;
+  const endDay = event.endsAt && localEventTime(event.endsAt, event.timeZone).date;
+  const time = eventTimeLabel(event.startsAt, event.timeZone);
+  const end = event.endsAt && eventTimeLabel(event.endsAt, event.timeZone);
+  const zone = new Intl.DateTimeFormat("en", { timeZone: event.timeZone, timeZoneName: "short" })
+    .formatToParts(new Date(event.startsAt)).find(({ type }) => type === "timeZoneName")?.value;
+  const counts = event.rsvpCounts;
+  const invited = Object.values(counts).reduce((total, count) => total + count, 0);
+  const guestPath = `${base.replace(/\/events$/, "/guests")}?eventId=${encodeURIComponent(event.id)}`;
+  return (
+    <article className="event-details" aria-labelledby="event-heading">
+      <Link className="event-detail-back" to={base}><Icon name="arrow_back" /> Back to events</Link>
+      <header className="event-detail-heading">
+        <div>
+          <h1 id="event-heading">{event.name}</h1>
+          <ul className="event-detail-meta">
+            <li><Icon name="calendar_today" /> {eventDayLabel(day)}</li>
+            <li><Icon name="schedule" /> {time}{end && ` – ${end}`}{endDay && endDay !== day && ` (${eventDayLabel(endDay)})`} {zone}</li>
+            <li><Icon name="location_on" /> {event.location.name}{event.location.address && ` · ${event.location.address}`}
+              {event.location.mapUrl && <a href={event.location.mapUrl} target="_blank" rel="noreferrer">Map</a>}
+            </li>
+          </ul>
+        </div>
+        <div className="event-detail-controls">
+          <Link to={`${base}/${event.id}/edit`} state={{ fromEventDetails: true }} className="button button-primary">
+            <Icon name="edit" /> Edit event
+          </Link>
+          {admin && <button className="button button-secondary event-delete-action" type="button" onClick={onDelete}>
+            <Icon name="delete" /> Delete event
+          </button>}
+        </div>
+      </header>
+
+      <div className="event-detail-notes">
+        <section className="event-detail-card"><h2>Event description</h2><p>{event.description || "No description added."}</p></section>
+        <section className="event-detail-card event-note-card">
+          <header><h2>Guest-facing notes</h2><span>Shown to guests</span></header>
+          <p>{event.guestNotes || "No guest-facing notes added."}</p>
+        </section>
+      </div>
+
+      <section className="event-planning" aria-labelledby="event-plan-title">
+        <h2 id="event-plan-title">Plan this event</h2>
+        <div className="event-planning-grid">
+          <section className="event-detail-card">
+            <header><h3>Guests &amp; RSVPs</h3><Icon name="group" /></header>
+            <strong>{invited} invited</strong>
+            <p>{counts.attending} attending · {counts.no_response} awaiting · {counts.not_attending} declined{counts.maybe ? ` · ${counts.maybe} maybe` : ""}</p>
+            {admin && <Link to={guestPath}>Open By event <Icon name="arrow_forward" /></Link>}
+          </section>
+          {([
+            ["Tasks", "task_alt"],
+            ["Expenses", "account_balance_wallet"],
+            ["Day-of schedule", "schedule"],
+          ] as const).map(([title, icon]) => (
+            <section className="event-detail-card event-planning-unavailable" key={title}>
+              <header><h3>{title}</h3><Icon name={icon} /></header>
+              <p>Coming later</p>
+            </section>
+          ))}
+        </div>
+      </section>
+      <StreamSettings key={event.id} event={event} path={`${base}/${event.id}/youtube-live`} onSaved={onStreamSaved} />
+    </article>
+  );
+}
+
+function StreamSettings({ event, path, onSaved }: {
+  event: WeddingEvent; path: string; onSaved: (event: WeddingEvent) => void;
+}) {
+  const [youtubeUrl, setUrl] = useState(event.stream?.youtubeUrl ?? "");
+  const [visible, setVisible] = useState(event.stream?.visibility === "visible");
+  const [state, setState] = useState<StreamChoice>(event.stream?.state ?? "none");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const parsed = eventStreamRequest.safeParse({ youtubeUrl: youtubeUrl.trim(), visibility: visible ? "visible" : "hidden", state });
+  const changed = state !== (event.stream?.state ?? "none")
+    || (state !== "none" && (youtubeUrl.trim() !== (event.stream?.youtubeUrl ?? "") || visible !== (event.stream?.visibility === "visible")));
+  const preview: GuestEventStream | undefined = parsed.success && visible
+    ? { state: parsed.data.state, watchUrl: parsed.data.state === "live" || parsed.data.state === "upcoming" ? parsed.data.youtubeUrl : undefined }
+    : undefined;
+
+  async function save(submission: FormEvent<HTMLFormElement>) {
+    submission.preventDefault();
+    if (saving || !changed) return;
+    setError("");
+    setMessage("");
+    if (state !== "none" && !parsed.success) {
+      setError("Enter a valid HTTPS YouTube livestream link.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const updated = state === "none"
+        ? await apiRequest<WeddingEvent>(path, undefined, undefined, "DELETE")
+        : await apiRequest<WeddingEvent>(path, parsed.data, undefined, "PUT");
+      onSaved(updated);
+      setMessage(state === "none" ? "Livestream link removed." : "Livestream settings saved.");
+    } catch (failure) {
+      setError(authErrorMessage(failure));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="event-detail-card event-stream" aria-labelledby="event-stream-title" onSubmit={save}>
+      <header>
+        <div>
+          <h2 id="event-stream-title">YouTube Live stream (optional)</h2>
+          <p>Share a livestream link for invited guests who cannot attend in person.</p>
+        </div>
+        <div className="event-stream-states" role="group" aria-label="Livestream status">
+          {streamChoices.map(([value, label]) => <button key={value} type="button" aria-pressed={state === value}
+            disabled={saving} onClick={() => {
+              setState(value);
+              setError("");
+              setMessage("");
+              if (value === "none") { setUrl(""); setVisible(false); }
+            }}>{label}</button>)}
+        </div>
+      </header>
+      <div className="event-stream-grid">
+        <div className="event-stream-fields">
+          <label htmlFor="event-youtube-url">YouTube Live URL</label>
+          <input id="event-youtube-url" type="url" value={youtubeUrl} placeholder="https://www.youtube.com/live/…"
+            disabled={saving} onChange={(change) => {
+              setUrl(change.target.value);
+              setMessage("");
+              if (state === "none" && change.target.value) setState("upcoming");
+            }} />
+          <label className="event-stream-visibility">
+            <input type="checkbox" checked={visible} disabled={state === "none" || saving} onChange={(change) => {
+              setVisible(change.target.checked);
+              setMessage("");
+            }} />
+            Visible to guests invited to {event.name}
+          </label>
+          {changed && <button className="button button-primary" type="submit" disabled={saving} aria-busy={saving}>
+            <LoadingAction pending={saving}>Save livestream</LoadingAction>
+          </button>}
+          {error && <p className="wedding-field-error" role="alert">{error}</p>}
+          {message && <p role="status">{message}</p>}
+        </div>
+
+        <aside className="event-stream-preview" aria-label="Guest view preview">
+          <p>Guest view preview</p>
+          <div>
+            <h3>{event.name}</h3>
+            {event.guestNotes && <p>{event.guestNotes}</p>}
+            {preview ? <StreamStatus stream={preview} /> : (
+              <p>{state === "none" ? "No livestream link added." : visible ? "Add a valid link to preview the stream." : "Livestream hidden from guests."}</p>
+            )}
+          </div>
+        </aside>
+      </div>
+    </form>
+  );
+}

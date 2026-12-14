@@ -4,6 +4,7 @@ import { guestInviteDecisions, rsvpLinkRequest, type GuestInviteDecision, type G
 import { apiRequest, authErrorMessage, authRequest } from "../auth/auth-api.js";
 import { RoleBadge } from "../../components/RoleBadge.js";
 import { FormSkeleton, LoadingAction } from "../../components/LoadingSkeleton.js";
+import { StreamStatus } from "../events/StreamStatus.js";
 import { AuthLayout } from "../auth/AuthLayout.js";
 import { WeddingInvitation, WeddingInvitationSkeleton } from "./WeddingInvitation.js";
 import "./guests.css";
@@ -221,6 +222,7 @@ function EventReply({ event, token }: { event: GuestRsvpPage["events"][number]; 
         dateStyle: "medium", timeStyle: "short", timeZone: event.timeZone,
       }).format(new Date(event.endsAt))}`}{event.location && ` · ${event.location}`}</p>
       {event.guestNotes && <p>{event.guestNotes}</p>}
+      {event.stream && <div className="guest-event-stream"><StreamStatus stream={event.stream} /></div>}
       <p role="status">{saved ? "Reply saved · " : ""}{labels[response]}</p>
       <div className="guest-rsvp-actions">
         <button type="button" className="button button-primary" disabled={saving} aria-pressed={response === "attending"}

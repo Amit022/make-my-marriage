@@ -1,5 +1,5 @@
 import type { ObjectId } from "mongodb";
-import type { EventDetails, WeddingEvent } from "../../../shared/contracts/event.js";
+import { eventStreamRequest, type EventDetails, type EventStream, type GuestEventStream, type WeddingEvent } from "../../../shared/contracts/event.js";
 import { getDatabase } from "../../infrastructure/mongodb/client.js";
 
 export interface WeddingEventRecord extends Omit<EventDetails, "startsAt" | "endsAt"> {
@@ -13,6 +13,7 @@ export interface WeddingEventRecord extends Omit<EventDetails, "startsAt" | "end
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
+  stream?: EventStream;
 }
 
 let store: ReturnType<typeof initialize> | undefined;
@@ -38,6 +39,13 @@ export function eventDetails(record: WeddingEventRecord): WeddingEvent {
     id: _id.toHexString(), name, eventType: eventType ?? "custom", startsAt: startsAt.toISOString(),
     endsAt: endsAt?.toISOString() ?? null, timeZone,
     location: { name: location?.name ?? "", address: location?.address ?? null, mapUrl: location?.mapUrl ?? null },
-    description: description ?? "", guestNotes: guestNotes ?? "", revision: revision ?? 0,
+    description: description ?? "", guestNotes: guestNotes ?? "", revision: revision ?? 0, stream: record.stream,
   };
+}
+
+export function guestEventStream(value: unknown): GuestEventStream | undefined {
+  const stream = eventStreamRequest.safeParse(value);
+  if (!stream.success || stream.data.visibility !== "visible") return undefined;
+  const { state, youtubeUrl } = stream.data;
+  return { state, ...(state === "live" || state === "upcoming" ? { watchUrl: youtubeUrl } : {}) };
 }

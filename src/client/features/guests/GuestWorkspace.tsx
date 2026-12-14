@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   createGuestRequest, guestFamilySides, type GuestEvent, type GuestList, type GuestOptions, type GuestResponseStatus, type GuestSummary, type InviteDeliveryStatus,
 } from "../../../shared/contracts/guest.js";
@@ -127,13 +127,15 @@ function GuestDirectory({ guestPath, options, optionsFailed, retryOptions, revis
   guestPath: string; options?: GuestOptions; optionsFailed: boolean; retryOptions: () => void; revision: number; onRemoved: (guest: GuestSummary) => void;
   onRetryInvite: (guest: GuestSummary) => Promise<void>;
 }) {
-  const [view, setView] = useState<GuestView>("all");
+  const [params] = useSearchParams();
+  const linkedEvent = params.get("eventId");
+  const [view, setView] = useState<GuestView>(linkedEvent ? "event" : "all");
   const [preview, setPreview] = useState<Preview>("live");
   const [search, setSearch] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [group, setGroup] = useState("");
   const [household, setHousehold] = useState("");
-  const [eventId, setEventId] = useState("");
+  const [eventId, setEventId] = useState(linkedEvent ?? "");
   const [status, setStatus] = useState<GuestResponseStatus>();
   const [guestToRemove, setGuestToRemove] = useState<GuestSummary>();
   const [removedPreviewGuests, setRemovedPreviewGuests] = useState<string[]>([]);

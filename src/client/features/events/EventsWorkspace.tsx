@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import type { EventList, EventView, WeddingEvent } from "../../../shared/contracts/event.js";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import type { EventList, EventView, WeddingEvent, WeddingEventDetails } from "../../../shared/contracts/event.js";
 import type { WeddingSummary } from "../../../shared/contracts/wedding.js";
 import { Icon } from "../../components/Icon.js";
 import { LoadingAction, LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
+import { EventDetailPage } from "./EventDetailPage.js";
 import { EventForm } from "./EventForm.js";
 import { eventDayLabel, eventTimeLabel, eventZoneLabel, localEventTime } from "./event-time.js";
 import "./events.css";
@@ -50,6 +51,9 @@ function eventRange(event: WeddingEvent, timeZone: string) {
 export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSummary; page: EventPage; admin: boolean }) {
   const base = `/weddings/${wedding.id}/events`;
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const returnToDetails = page.mode === "edit" && state?.fromEventDetails === true;
+  const showingDetails = page.mode === "view" || returnToDetails;
   const notify = useWorkspaceToast();
   const [view, setView] = useState<EventView>("upcoming");
   const [result, setResult] = useState<EventList>();
@@ -59,23 +63,24 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
   const [loadingMore, setLoadingMore] = useState(false);
   const [deleting, setDeleting] = useState<WeddingEvent>();
   const [deleteError, setDeleteError] = useState("");
-  const [selected, setSelected] = useState<WeddingEvent>();
+  const [selected, setSelected] = useState<WeddingEventDetails>();
   const [selectionError, setSelectionError] = useState("");
   const selectedId = page.id;
   const event = selected?.id === selectedId ? selected : undefined;
 
   useEffect(() => {
+    if (showingDetails) return;
     const controller = new AbortController();
     apiRequest<EventList>(`${base}?state=${view}`, undefined, controller.signal)
       .then((list) => { if (!controller.signal.aborted) setResult(list); })
       .catch((failure: unknown) => { if (!controller.signal.aborted) setError(authErrorMessage(failure)); });
     return () => controller.abort();
-  }, [base, view, revision]);
+  }, [base, view, revision, showingDetails]);
 
   useEffect(() => {
     if (!selectedId) return;
     const controller = new AbortController();
-    apiRequest<WeddingEvent>(`${base}/${selectedId}`, undefined, controller.signal)
+    apiRequest<WeddingEventDetails>(`${base}/${selectedId}`, undefined, controller.signal)
       .then((record) => { if (!controller.signal.aborted) setSelected(record); })
       .catch((failure: unknown) => { if (!controller.signal.aborted) setSelectionError(authErrorMessage(failure)); });
     return () => controller.abort();
@@ -88,12 +93,22 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
   }
 
   function close() {
+    if (returnToDetails && selectedId) {
+      navigate(`${base}/${selectedId}`, { replace: true });
+      return;
+    }
     setSelected(undefined);
     setSelectionError("");
     navigate(base, { replace: true });
   }
 
   function onSaved(saved: WeddingEvent) {
+    if (returnToDetails) {
+      setSelected((current) => current?.id === saved.id ? { ...current, ...saved } : current);
+      notify({ tone: "success", message: "Event updated." });
+      close();
+      return;
+    }
     const nextView = Date.parse(saved.endsAt ?? saved.startsAt) < Date.now() ? "past" : "upcoming";
     setView(nextView);
     refresh();
@@ -131,6 +146,42 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
     } finally {
       setBusy(false);
     }
+  }
+
+  const formDialog = (page.mode === "new" || page.mode === "edit") && (
+      <EventDialog key={`${page.mode}-${selectedId ?? ""}`}
+        title={page.mode === "edit" ? "Edit event" : "Create event"}
+        subtitle="Only the event name, date, start time, and venue are required." busy={busy} onClose={close}>
+        {page.mode === "new" || event ? (
+          <EventForm apiPath={base} defaultZone={wedding.timeZone} event={event} onCancel={close} onBusy={setBusy} onSaved={onSaved} />
+        ) : <EventDetailsLoading error={selectionError} />}
+      </EventDialog>
+  );
+  const deleteDialog = deleting && (
+    <EventDialog title="Delete event?" busy={busy} onClose={() => setDeleting(undefined)} className="event-delete-dialog">
+      <div className="event-detail-body">
+        <p><strong>{deleting.name}</strong> will be removed from the wedding schedule and guest event views.</p>
+        {deleteError && <p role="alert" className="wedding-field-error">{deleteError}</p>}
+      </div>
+      <footer className="event-dialog-actions">
+        <button type="button" className="button button-secondary" disabled={busy} onClick={() => setDeleting(undefined)}>Cancel</button>
+        <button type="button" className="button button-primary" disabled={busy} onClick={deleteEvent}>
+          <LoadingAction pending={busy}>Delete event</LoadingAction>
+        </button>
+      </footer>
+    </EventDialog>
+  );
+
+  if (showingDetails) {
+    return <>
+      {event ? <EventDetailPage event={event} base={base} admin={admin}
+        onDelete={() => { setDeleteError(""); setDeleting(event); }}
+        onStreamSaved={(saved) => setSelected((current) => current?.id === saved.id ? { ...current, ...saved, stream: saved.stream } : current)} />
+        : <><Link className="event-detail-back" to={base}><Icon name="arrow_back" /> Back to events</Link>
+          <EventDetailsLoading error={selectionError} /></>}
+      {formDialog}
+      {deleteDialog}
+    </>;
   }
 
   const days = new Map<string, WeddingEvent[]>();
@@ -214,41 +265,8 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
         </>
       )}
 
-      {(page.mode === "new" || page.mode === "edit") && <EventDialog key={`${page.mode}-${selectedId ?? ""}`}
-        title={page.mode === "edit" ? "Edit event" : "Create event"}
-        subtitle="Only the event name, date, start time, and venue are required." busy={busy} onClose={close}>
-        {page.mode === "new" || event ? (
-          <EventForm apiPath={base} defaultZone={wedding.timeZone} event={event} onCancel={close} onBusy={setBusy} onSaved={onSaved} />
-        ) : <EventDetailsLoading error={selectionError} />}
-      </EventDialog>}
-
-      {page.mode === "view" && !deleting && <EventDialog title={event?.name ?? "Event details"} busy={false} onClose={close}>
-        {event ? <>
-          <div className="event-detail-body">
-            <p><Icon name="event" /> {eventDayLabel(localEventTime(event.startsAt, event.timeZone).date)}</p>
-            <p><Icon name="schedule" /> {eventRange(event, event.timeZone)} · {eventZoneLabel(event.timeZone)}</p>
-            <p><Icon name="location_on" /> {event.location.name}{event.location.address ? ` · ${event.location.address}` : ""}</p>
-            {event.location.mapUrl && <a href={event.location.mapUrl} target="_blank" rel="noreferrer">Open map</a>}
-            {event.description && <section><h3>Description</h3><p>{event.description}</p></section>}
-            {event.guestNotes && <section><h3>Guest-facing notes</h3><p>{event.guestNotes}</p></section>}
-          </div>
-          <footer className="event-dialog-actions">
-            <button type="button" className="button button-secondary" onClick={close}>Back to events</button>
-            <Link to={`${base}/${event.id}/edit`} className="button button-primary">Edit event</Link>
-          </footer>
-        </> : <EventDetailsLoading error={selectionError} />}
-      </EventDialog>}
-
-      {deleting && <EventDialog title="Delete event?" busy={busy} onClose={() => setDeleting(undefined)} className="event-delete-dialog">
-        <div className="event-detail-body">
-          <p><strong>{deleting.name}</strong> will be removed from the wedding schedule and guest event views.</p>
-          {deleteError && <p role="alert" className="wedding-field-error">{deleteError}</p>}
-        </div>
-        <footer className="event-dialog-actions">
-          <button type="button" className="button button-secondary" disabled={busy} onClick={() => setDeleting(undefined)}>Cancel</button>
-          <button type="button" className="button button-primary" disabled={busy} onClick={deleteEvent}><LoadingAction pending={busy}>Delete event</LoadingAction></button>
-        </footer>
-      </EventDialog>}
+      {formDialog}
+      {deleteDialog}
     </section>
   );
 }

@@ -1,5 +1,25 @@
 import { z } from "zod";
 import { weddingTimeZones } from "./wedding.js";
+import type { GuestResponseStatus } from "./guest.js";
+
+export const eventStreamStates = ["live", "upcoming", "ended", "unavailable"] as const;
+export const eventStreamRequest = z.object({
+  youtubeUrl: z.url({ protocol: /^https$/ }).max(2048).refine((value) => {
+    let url: URL;
+    try { url = new URL(value); } catch { return false; }
+    if (url.username || url.password || url.port) return false;
+    const videoId = /^[A-Za-z\d_-]{11}$/;
+    if (url.hostname === "youtu.be") return videoId.test(url.pathname.slice(1));
+    if (!["youtube.com", "www.youtube.com", "m.youtube.com"].includes(url.hostname)) return false;
+    if (url.pathname === "/watch") return videoId.test(url.searchParams.get("v") ?? "");
+    return /^\/live\/[A-Za-z\d_-]{11}\/?$/.test(url.pathname)
+      || /^\/(?:@[\w.-]+|channel\/[\w-]+)\/live\/?$/.test(url.pathname);
+  }, "Enter a valid HTTPS YouTube livestream link."),
+  visibility: z.enum(["hidden", "visible"]),
+  state: z.enum(eventStreamStates),
+}).strict();
+export type EventStream = z.infer<typeof eventStreamRequest>;
+export type GuestEventStream = { state: EventStream["state"]; watchUrl?: string };
 
 export const eventSuggestions = [
   { type: "mehendi", name: "Mehendi" },
@@ -29,6 +49,8 @@ export const eventDetailsRequest = z.object({
 });
 
 export type EventDetails = z.infer<typeof eventDetailsRequest>;
-export type WeddingEvent = EventDetails & { id: string; revision: number };
+export type WeddingEvent = EventDetails & { id: string; revision: number; stream?: EventStream };
+export type EventRsvpCounts = Record<GuestResponseStatus, number>;
+export type WeddingEventDetails = WeddingEvent & { rsvpCounts: EventRsvpCounts };
 export type EventList = { events: WeddingEvent[]; nextCursor: string | null };
 export type EventView = "upcoming" | "past";

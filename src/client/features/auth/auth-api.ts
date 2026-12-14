@@ -8,7 +8,7 @@ export async function authRequest<T>(path: string, body?: object, signal?: Abort
   return apiRequest<T>(`/auth${path}`, body, signal);
 }
 
-export async function apiRequest<T>(path: string, body?: object, signal?: AbortSignal, mutation?: "POST" | "PATCH" | "DELETE"): Promise<T> {
+export async function apiRequest<T>(path: string, body?: object, signal?: AbortSignal, mutation?: "POST" | "PUT" | "PATCH" | "DELETE"): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
     method: mutation ?? (body === undefined ? "GET" : "POST"),
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },

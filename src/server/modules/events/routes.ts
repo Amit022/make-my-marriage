@@ -1,9 +1,10 @@
 import { Router, type Request, type RequestHandler, type Response } from "express";
 import { ObjectId, type Filter } from "mongodb";
 import { z } from "zod";
-import { eventDetailsRequest } from "../../../shared/contracts/event.js";
+import { eventDetailsRequest, eventStreamRequest, type EventRsvpCounts } from "../../../shared/contracts/event.js";
 import { getMongoClient } from "../../infrastructure/mongodb/client.js";
 import { fail, resolvePlanner } from "../auth/session.js";
+import { getGuests } from "../guests/routes.js";
 import { getWeddingStore } from "../weddings/store.js";
 import { eventDetails, getEventStore, type WeddingEventRecord } from "./store.js";
 
@@ -95,6 +96,40 @@ eventRouter.get("/:weddingId/events/:eventId", memberRoute(async (req, res, { we
   const filter = eventFilter(weddingId, req.params.eventId);
   const { events } = await getEventStore();
   const record = filter && await events.findOne(filter);
+  if (!record) return fail(res, 404, "NOT_FOUND", "Event not found.");
+  const { invitations, guests } = await getGuests();
+  const counts = await invitations.aggregate<{ _id: keyof EventRsvpCounts; count: number }>([
+    { $match: { weddingId, eventId: record._id, invitationStatus: "invited", archivedAt: null } },
+    { $lookup: { from: guests.collectionName, localField: "guestId", foreignField: "_id",
+      pipeline: [{ $match: { weddingId, archivedAt: null } }, { $project: { _id: 1 } }], as: "activeGuest" } },
+    { $match: { "activeGuest.0": { $exists: true } } },
+    { $group: { _id: "$response", count: { $sum: 1 } } },
+  ]).toArray();
+  const rsvpCounts: EventRsvpCounts = { no_response: 0, attending: 0, not_attending: 0, maybe: 0 };
+  for (const { _id, count } of counts) if (Object.hasOwn(rsvpCounts, _id)) rsvpCounts[_id] = count;
+  res.json({ ...eventDetails(record), rsvpCounts });
+}));
+
+eventRouter.put("/:weddingId/events/:eventId/youtube-live", memberRoute(async (req, res, { weddingId, userId }) => {
+  const filter = eventFilter(weddingId, req.params.eventId);
+  if (!filter) return fail(res, 404, "NOT_FOUND", "Event not found.");
+  const input = eventStreamRequest.safeParse(req.body);
+  if (!input.success) return fail(res, 400, "VALIDATION_ERROR", "Enter a valid HTTPS YouTube livestream link and stream status.");
+  const { events } = await getEventStore();
+  const record = await events.findOneAndUpdate(filter, {
+    $set: { stream: input.data, updatedBy: userId, updatedAt: new Date() }, $inc: { revision: 1 },
+  }, { returnDocument: "after" });
+  if (!record) return fail(res, 404, "NOT_FOUND", "Event not found.");
+  res.json(eventDetails(record));
+}));
+
+eventRouter.delete("/:weddingId/events/:eventId/youtube-live", memberRoute(async (req, res, { weddingId, userId }) => {
+  const filter = eventFilter(weddingId, req.params.eventId);
+  if (!filter) return fail(res, 404, "NOT_FOUND", "Event not found.");
+  const { events } = await getEventStore();
+  const record = await events.findOneAndUpdate(filter, {
+    $unset: { stream: "" }, $set: { updatedBy: userId, updatedAt: new Date() }, $inc: { revision: 1 },
+  }, { returnDocument: "after" });
   if (!record) return fail(res, 404, "NOT_FOUND", "Event not found.");
   res.json(eventDetails(record));
 }));
