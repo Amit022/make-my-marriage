@@ -799,3 +799,22 @@
     gap: 8px;
   }
 }
+
+.event-add-guest-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-block: -5px;
+  margin-inline-end: -5px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+}
+
+.event-add-guest-icon:hover,
+.event-add-guest-icon:focus-visible {
+  background: var(--primary-soft);
+}

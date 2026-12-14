@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { eventStreamRequest, type WeddingEvent, type WeddingEventDetails } from "../../../shared/contracts/event.js";
+import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
+import { AddGuestDialog } from "../guests/AddGuestDialog.js";
 import { Icon } from "../../components/Icon.js";
 import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
@@ -11,10 +13,12 @@ const streamChoices = [
 ] as const;
 type StreamChoice = (typeof streamChoices)[number][0];
 
-export function EventDetailPage({ event, base, admin, onDelete, onStreamSaved }: {
+export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, onStreamSaved }: {
   event: WeddingEventDetails; base: string; admin: boolean;
-  onDelete: () => void; onStreamSaved: (event: WeddingEvent) => void;
+  onDelete: () => void; onGuestAdded: () => void; onStreamSaved: (event: WeddingEvent) => void;
 }) {
+  const [addingGuest, setAddingGuest] = useState(false);
+  const showToast = useWorkspaceToast();
   const day = localEventTime(event.startsAt, event.timeZone).date;
   const endDay = event.endsAt && localEventTime(event.endsAt, event.timeZone).date;
   const time = eventTimeLabel(event.startsAt, event.timeZone);
@@ -61,11 +65,14 @@ export function EventDetailPage({ event, base, admin, onDelete, onStreamSaved }:
         <h2 id="event-plan-title">Plan this event</h2>
         <div className="event-planning-grid">
           <section className="event-detail-card">
-            <header><h3>Guests &amp; RSVPs</h3><Icon name="group" /></header>
+            <header>
+              <h3>Guests &amp; RSVPs</h3>
+              <button className="event-add-guest-icon" type="button" aria-label="Add guest" title="Add guest"
+                aria-haspopup="dialog" onClick={() => setAddingGuest(true)}><Icon name="group" /></button>
+            </header>
             <strong>{invited} invited</strong>
             <p>{counts.attending} attending · {counts.no_response} awaiting · {counts.not_attending} declined{counts.maybe ? ` · ${counts.maybe} maybe` : ""}</p>
             <Link to={guestPath + eventQuery}>Open By event <Icon name="arrow_forward" /></Link>
-            <Link to={`${guestPath}/new${eventQuery}`}><Icon name="person_add" /> Add guest</Link>
           </section>
           {([
             ["Tasks", "task_alt"],
@@ -80,6 +87,15 @@ export function EventDetailPage({ event, base, admin, onDelete, onStreamSaved }:
         </div>
       </section>
       <StreamSettings key={event.id} event={event} path={`${base}/${event.id}/youtube-live`} onSaved={onStreamSaved} />
+      {addingGuest && <AddGuestDialog guestPath={guestPath} eventId={event.id} onClose={() => setAddingGuest(false)}
+        onSaved={({ inviteStatus }) => {
+          onGuestAdded();
+          showToast({
+            tone: inviteStatus === "failed" ? "error" : "success",
+            message: inviteStatus === "failed" ? "Guest added. Couldn’t send the invitation."
+              : inviteStatus === "sent" ? "Guest added. Invitation sent." : "Guest added. Invitation queued for email delivery.",
+          });
+        }} />}
     </article>
   );
 }
