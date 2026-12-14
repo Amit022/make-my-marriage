@@ -1,22 +1,26 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { GuestList, GuestSummary } from "../../../shared/contracts/guest.js";
 import { Icon } from "../../components/Icon.js";
-import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
+import { apiRequest, AuthApiError, authErrorMessage } from "../auth/auth-api.js";
 
 export function ExistingGuestDialog({ guestPath, eventPath, eventId, eventName, onClose, onSaved, onAddNew }: {
-  guestPath: string; eventPath: string; eventId: string; eventName: string; onClose: () => void; onSaved: (added: number) => void; onAddNew: (search: string) => void;
+  guestPath: string; eventPath: string; eventId: string; eventName: string; onClose: () => void; onSaved: (result: { added: number; removed: number }) => void; onAddNew: (search: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [search, setSearch] = useState("");
-  const [availableOnly, setAvailableOnly] = useState(true);
   const [result, setResult] = useState<{ query: string; page: GuestList }>();
-  const [selected, setSelected] = useState<string[]>([]);
+  const [changes, setChanges] = useState<Record<string, { add: boolean; name: string; replied: boolean }>>({});
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
+  const additions = Object.keys(changes).filter((id) => changes[id].add);
+  const removals = Object.keys(changes).filter((id) => !changes[id].add);
+  const replied = removals.filter((id) => changes[id].replied).map((id) => changes[id].name);
+  const count = additions.length + removals.length;
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const query = new URLSearchParams({ search: search.trim(), ...(availableOnly && { availableForEvent: eventId }) }).toString();
+  const query = new URLSearchParams({ search: search.trim() }).toString();
   const page = result?.query === query ? result.page : undefined;
   useEffect(() => {
     const element = dialog.current;
@@ -45,59 +49,72 @@ export function ExistingGuestDialog({ guestPath, eventPath, eventId, eventName, 
   }
 
   function toggle(guest: GuestSummary) {
-    setSelected((current) => current.includes(guest.id) ? current.filter((id) => id !== guest.id) : [...current, guest.id]);
+    const already = guest.eventIds.includes(eventId);
+    const reply = guest.replies?.find((entry) => entry.eventId === eventId)?.response;
+    setConfirmingRemoval(false);
+    setChanges((current) => {
+      if (current[guest.id]) {
+        const next = { ...current };
+        delete next[guest.id];
+        return next;
+      }
+      return { ...current, [guest.id]: { add: !already, name: guest.displayName, replied: Boolean(reply && reply !== "no_response") } };
+    });
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || !selected.length) return;
+    if (saving || !count) return;
+    if (replied.length && !confirmingRemoval) { setConfirmingRemoval(true); return; }
     setSaving(true);
     setSaveError("");
     try {
-      const { added } = await apiRequest<{ added: number }>(`${eventPath}/guests`, { guestIds: selected });
-      onSaved(added);
-    } catch (error) { setSaveError(authErrorMessage(error)); setSaving(false); }
+      const result = await apiRequest<{ added: number; removed: number }>(`${eventPath}/guests`, {
+        guestIds: additions, removeGuestIds: removals, confirmRespondedRemoval: confirmingRemoval,
+      });
+      onSaved(result);
+    } catch (error) {
+      if (error instanceof AuthApiError && error.status === 409 && removals.length) setConfirmingRemoval(true);
+      else setSaveError(authErrorMessage(error));
+      setSaving(false);
+    }
   }
 
   return <dialog ref={dialog} className="wedding-dialog event-dialog event-guest-picker" aria-labelledby="existing-guest-title"
     onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}>
     <header className="event-dialog-header">
-      <div><h2 id="existing-guest-title">Add from guest list</h2><p>Select guests to add to <strong>{eventName}</strong>.</p></div>
+      <div><h2 id="existing-guest-title">Add from guest list</h2><p>Select guests to invite to <strong>{eventName}</strong>. Uncheck a guest to remove them from this event.</p></div>
       <button type="button" className="event-dialog-close" aria-label="Close" disabled={saving} onClick={onClose}><Icon name="close" /></button>
     </header>
     <form className="event-form" onSubmit={save}>
       <div className="event-form-fields">
         <label>Search guests<input type="search" value={search} maxLength={254} autoFocus
           placeholder="Search by name, email, or phone…" onChange={(event) => { setLoadError(""); setSearch(event.target.value); }} /></label>
-        <div className="guest-tabs event-guest-picker-filters" role="group" aria-label="Show guests">
-          <button type="button" aria-pressed={availableOnly} onClick={() => { setLoadError(""); setAvailableOnly(true); }}>Available to add</button>
-          <button type="button" aria-pressed={!availableOnly} onClick={() => { setLoadError(""); setAvailableOnly(false); }}>All guests</button>
-        </div>
         {loadError && <p role="alert">{loadError} <button type="button" onClick={() => { setLoadError(""); setAttempt((value) => value + 1); }}>Retry</button></p>}
         {!page && !loadError && <p role="status">Loading guests…</p>}
         {page && !page.guests.length && <div className="event-guest-picker-empty">
-          <p>{availableOnly ? "No available guests match. Check All guests to see who’s already added." : "No guests found in this wedding."}</p>
-          {availableOnly
-            ? <button type="button" className="button button-secondary" onClick={() => setAvailableOnly(false)}>Check all guests</button>
-            : <button type="button" className="button button-secondary" onClick={() => onAddNew(search.trim())}>Add new guest</button>}
+          <p>No guests found in this wedding.</p>
+          <button type="button" className="button button-secondary" onClick={() => onAddNew(search.trim())}>Add new guest</button>
         </div>}
         {page && page.guests.length > 0 && <div className="event-guest-picker-list">{page.guests.map((guest) => {
           const already = guest.eventIds.includes(eventId);
           return <label key={guest.id} className="event-guest-picker-row">
-            <input type="checkbox" checked={already || selected.includes(guest.id)}
-              disabled={already || saving || (selected.length >= 100 && !selected.includes(guest.id))} onChange={() => toggle(guest)} />
+            <input type="checkbox" checked={changes[guest.id]?.add ?? already}
+              disabled={saving || (count >= 100 && !changes[guest.id])} onChange={() => toggle(guest)} />
             <span><strong>{guest.displayName}</strong><small>{guest.email}</small></span>
-            {already && <span className="event-guest-picker-added">Already added</span>}
           </label>;
         })}</div>}
         {page?.nextCursor && <button type="button" className="button button-secondary" disabled={loadingMore} onClick={() => void loadMore(page.nextCursor!)}>Load more</button>}
+        {confirmingRemoval && <p className="event-guest-picker-empty" role="alert">
+          {replied.length ? `${replied.join(", ")} already replied.` : "One or more selected guests already replied."} Confirm to remove them from this event.
+        </p>}
         {saveError && <p className="wedding-field-error" role="alert">{saveError}</p>}
         <p className="event-guest-picker-note">Guests can see this event through their existing invitation link.</p>
       </div>
       <footer className="event-dialog-actions">
-        <span className="event-guest-picker-count" role="status">{selected.length} selected</span>
+        <span className="event-guest-picker-count" role="status">{count ? `${additions.length} to add · ${removals.length} to remove` : "No changes"}</span>
         <button type="button" className="button button-secondary" disabled={saving} onClick={onClose}>Cancel</button>
-        <button type="submit" className="button button-primary" disabled={!selected.length || saving}>Add to event</button>
+        <button type="submit" className="button button-primary" disabled={!count || saving}>{confirmingRemoval ? "Confirm removal" : "Save changes"}</button>
       </footer>
     </form>
   </dialog>;

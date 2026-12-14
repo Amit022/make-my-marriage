@@ -18,7 +18,7 @@ type StreamChoice = (typeof streamChoices)[number][0];
 
 export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, onStreamSaved }: {
   event: WeddingEventDetails; base: string; admin: boolean;
-  onDelete: () => void; onGuestAdded: (count: number) => void; onStreamSaved: (event: WeddingEvent) => void;
+  onDelete: () => void; onGuestAdded: () => void; onStreamSaved: (event: WeddingEvent) => void;
 }) {
   const [guestSearch, setGuestSearch] = useState("");
   const [addingGuest, setAddingGuest] = useState<"existing" | "new" | null>(null);
@@ -105,14 +105,14 @@ export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, on
       </section>
       <StreamSettings key={event.id} event={event} path={`${base}/${event.id}/youtube-live`} onSaved={onStreamSaved} />
       {addingGuest === "existing" && <ExistingGuestDialog guestPath={guestPath} eventPath={`${base}/${event.id}`} eventId={event.id}
-        eventName={event.name} onAddNew={(search) => { setGuestSearch(search); setAddingGuest("new"); }} onClose={() => setAddingGuest(null)} onSaved={(added) => {
-          onGuestAdded(added);
+        eventName={event.name} onAddNew={(search) => { setGuestSearch(search); setAddingGuest("new"); }} onClose={() => setAddingGuest(null)} onSaved={({ added, removed }) => {
+          onGuestAdded();
           setAddingGuest(null);
-          showToast({ tone: "success", message: added ? `${added} ${added === 1 ? "guest" : "guests"} added to ${event.name}.` : "The selected guests were already added." });
+          showToast({ tone: "success", message: added || removed ? `Guest list updated for ${event.name}.` : "The guest list is already up to date." });
         }} />}
       {addingGuest === "new" && <AddGuestDialog guestPath={guestPath} eventId={event.id} initialEmail={/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestSearch) ? guestSearch : undefined} onClose={() => setAddingGuest(null)}
         onSaved={({ inviteStatus }) => {
-          onGuestAdded(1);
+          onGuestAdded();
           showToast({
             tone: inviteStatus === "failed" ? "error" : "success",
             message: inviteStatus === "failed" ? "Guest added. Couldn’t send the invitation."

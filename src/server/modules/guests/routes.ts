@@ -234,7 +234,14 @@ guestRouter.get("/:weddingId/guests", plannerGuestRoute(async (req, res, { guest
     nextCursor: records.length > pageSize ? page[page.length - 1].id : null });
 }));
 
-const assignmentInput = z.object({ guestIds: z.array(objectId).min(1).max(100) }).strict();
+const assignmentInput = z.object({
+  guestIds: z.array(objectId).max(100),
+  removeGuestIds: z.array(objectId).max(100).default([]),
+  confirmRespondedRemoval: z.boolean().default(false),
+}).strict().refine(({ guestIds, removeGuestIds }) => {
+  const removed = new Set(removeGuestIds.map((id) => id.toLowerCase()));
+  return guestIds.length + removeGuestIds.length > 0 && !guestIds.some((id) => removed.has(id.toLowerCase()));
+});
 
 guestRouter.post("/:weddingId/events/:eventId/guests", plannerGuestRoute(async (req, res, { events, guests, invitations, weddingId, userId }) => {
   const eventParam = objectId.safeParse(req.params.eventId);
@@ -242,10 +249,15 @@ guestRouter.post("/:weddingId/events/:eventId/guests", plannerGuestRoute(async (
   if (!eventParam.success || !input.success) return fail(res, 400, "VALIDATION_ERROR", "Choose valid guests and an event.");
   const eventId = new ObjectId(eventParam.data);
   const guestIds = [...new Set(input.data.guestIds.map((id) => id.toLowerCase()))].map((id) => new ObjectId(id));
+  const removeIds = [...new Set(input.data.removeGuestIds.map((id) => id.toLowerCase()))].map((id) => new ObjectId(id));
+  const allIds = [...guestIds, ...removeIds];
   const client = await getMongoClient();
   const assign = () => client.withSession((session) => session.withTransaction(async () => {
     if (!await events.findOne({ _id: eventId, weddingId, deletedAt: null }, { session, projection: { _id: 1 } })) return null;
-    if (await guests.countDocuments({ _id: { $in: guestIds }, weddingId, archivedAt: null }, { session }) !== guestIds.length) return null;
+    if (await guests.countDocuments({ _id: { $in: allIds }, weddingId, archivedAt: null }, { session }) !== allIds.length) return null;
+    const remove = { weddingId, eventId, guestId: { $in: removeIds }, invitationStatus: "invited" as const, archivedAt: null };
+    if (removeIds.length && !input.data.confirmRespondedRemoval
+      && await invitations.findOne({ ...remove, response: { $ne: "no_response" } }, { session, projection: { _id: 1 } })) return "confirm" as const;
     let added = 0;
     const now = new Date();
     for (const guestId of guestIds) {
@@ -254,8 +266,17 @@ guestRouter.post("/:weddingId/events/:eventId/guests", plannerGuestRoute(async (
           createdAt: now, updatedAt: now, revision: 1, archivedAt: null },
       }, { upsert: true, session });
       added += result.upsertedCount;
+      if (!result.upsertedCount) {
+        const restored = await invitations.updateOne({ weddingId, eventId, guestId, invitationStatus: "removed" }, {
+          $set: { invitationStatus: "invited", archivedAt: null, updatedAt: now }, $inc: { revision: 1 },
+        }, { session });
+        added += restored.modifiedCount;
+      }
     }
-    return added;
+    const removed = removeIds.length ? (await invitations.updateMany(remove, {
+      $set: { invitationStatus: "removed", archivedAt: now, updatedAt: now }, $inc: { revision: 1 },
+    }, { session })).modifiedCount : 0;
+    return { added, removed };
   }));
   let added;
   try { added = await assign(); }
@@ -264,7 +285,8 @@ guestRouter.post("/:weddingId/events/:eventId/guests", plannerGuestRoute(async (
     added = await assign();
   }
   if (added === null) return fail(res, 404, "NOT_FOUND", "Choose active guests and an event from this wedding.");
-  res.json({ added });
+  if (added === "confirm") return fail(res, 409, "CONFLICT", "One or more guests already replied. Confirm removal to continue.");
+  res.json(added);
 }));
 
 guestRouter.post("/:weddingId/guests", plannerGuestRoute(async (req, res, { guests, events, invitations, weddingId, weddingName, userId, plannerEmail }) => {
