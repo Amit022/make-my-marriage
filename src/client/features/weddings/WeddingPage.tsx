@@ -94,19 +94,23 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
     .map((part) => Array.from(part)[0]).join("");
   const firstMembership = session?.memberships[0];
   const workspaceRole = session?.memberships.find((membership) => membership.weddingId === weddingId)?.role;
-  const eventStep = params.get("step") === "event";
-  const setupId = path === "/onboarding" && (eventStep || params.get("step") === "details") && session?.canCreateWedding
-    && firstMembership?.role === "admin" ? firstMembership.weddingId : undefined;
-  const currentEventWedding = eventWedding?.id === setupId ? eventWedding : undefined;
+  const onboarding = path === "/onboarding" || path === "/onboarding/events" || path === "/onboarding/details";
+  const eventStep = path === "/onboarding/events" || (path === "/onboarding" && params.get("step") === "event");
+  const revisingDetails = path === "/onboarding/details" || (path === "/onboarding" && params.get("step") === "details");
+  const setupMembership = firstMembership?.role === "admin" ? firstMembership.weddingId : undefined;
+  const setupId = session?.canCreateWedding && (eventStep || revisingDetails)
+    ? eventWedding?.id ?? setupMembership
+    : undefined;
+  const setupWedding = setupId && eventWedding?.id === setupId ? eventWedding : undefined;
 
   useEffect(() => {
-    if (!setupId || currentEventWedding) return;
+    if (!setupId || setupWedding) return;
     const controller = new AbortController();
     apiRequest<WeddingSummary>(`/weddings/${encodeURIComponent(setupId)}`, undefined, controller.signal)
       .then((wedding) => { if (!controller.signal.aborted) setEventWedding(wedding); })
       .catch(() => { if (!controller.signal.aborted) setEventStepFailed(true); });
     return () => controller.abort();
-  }, [setupId, currentEventWedding]);
+  }, [setupId, setupWedding]);
 
   if (session && !weddingId && firstMembership && !setupId) {
     return <Navigate to={`/weddings/${firstMembership.weddingId}${firstMembership.role === "organizer" ? "/events" : ""}`} replace />;
@@ -200,7 +204,7 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
 
   return (
     <div className="wedding-page">
-      {path !== "/onboarding" && <header className="auth-header wedding-header">
+      {!onboarding && <header className="auth-header wedding-header">
         <div className="auth-header-inner">
           <Link to="/" className="auth-brand wedding-wordmark">
             <span className="wedding-brand-mark" aria-hidden="true">M</span>
@@ -210,29 +214,37 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
         </div>
       </header>}
       {confirmation}
-      {!session && !sessionFailed && path === "/onboarding" && <WeddingOnboardingSkeleton eventStep={eventStep} />}
-      {!session && (sessionFailed || path !== "/onboarding") && (
+      {!session && !sessionFailed && onboarding && <WeddingOnboardingSkeleton eventStep={eventStep} />}
+      {!session && (sessionFailed || !onboarding) && (
         <main className="wedding-status">
           {sessionFailed
             ? <button type="button" className="button button-secondary" onClick={refreshSession}>Try again</button>
             : <FormSkeleton label="Checking your account" />}
         </main>
       )}
-      {session && !weddingId && (setupId && !currentEventWedding
+      {session && !weddingId && (setupId && !setupWedding
         ? eventStepFailed ? <main className="wedding-status">
           <p>Couldn’t load your wedding details.</p>
           <Link className="button button-secondary" to={`/weddings/${setupId}`} replace>Go to Overview</Link>
         </main> : <WeddingOnboardingSkeleton eventStep={eventStep} />
         : session.canCreateWedding
-          ? <WeddingOnboarding key={currentEventWedding?.id ?? "new"} setupWedding={currentEventWedding} eventStep={eventStep}
-            profile={profileControl(false)} onBack={() => navigate("/onboarding?step=details", { replace: true })}
-            onFinish={currentEventWedding
-            ? () => navigate(`/weddings/${currentEventWedding.id}`, { replace: true }) : undefined}
-            onCreated={(wedding) => {
-              setEventWedding(wedding);
-              if (!currentEventWedding) setSession({ ...session, memberships: [{ weddingId: wedding.id, role: "admin" }] });
-              navigate("/onboarding?step=event", { replace: true });
-            }} onConflict={refreshSession} />
+          ? (eventStep || revisingDetails) && !setupId
+            ? <Navigate to="/onboarding" replace />
+            : <WeddingOnboarding key={setupWedding?.id ?? "new"} setupWedding={setupWedding} eventStep={eventStep}
+              profile={profileControl(false)} onBack={() => navigate("/onboarding/details", { replace: true })}
+              onFinish={setupWedding ? () => {
+                setSession({
+                  ...session,
+                  memberships: session.memberships.some(({ weddingId }) => weddingId === setupWedding.id)
+                    ? session.memberships : [...session.memberships, { weddingId: setupWedding.id, role: "admin" }],
+                });
+                navigate(`/weddings/${setupWedding.id}`, { replace: true });
+              } : undefined}
+              onCreated={(wedding) => {
+                setEventWedding(wedding);
+                navigate("/onboarding/events", { replace: true });
+              }}
+              onConflict={refreshSession} />
           : <main className="wedding-status"><h1>Your planner account</h1><p>Open your wedding invitation to join a workspace.</p></main>)}
 
     </div>

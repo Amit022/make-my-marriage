@@ -11,7 +11,8 @@ export function App() {
   const weddingPath = /^\/weddings\/([^/]+)(?:\/(guests)(?:\/(new))?)?$/.exec(path);
   const eventPath = /^\/weddings\/([^/]+)\/events(?:\/(new|[a-f\d]{24})(?:\/(edit))?)?$/i.exec(path);
   const taskPath = /^\/weddings\/([^/]+)\/tasks$/.exec(path);
-  if (path === "/account" || path === "/onboarding" || weddingPath || eventPath || taskPath) {
+  const onboardingPath = /^\/onboarding(?:\/(events|details))?$/.exec(path);
+  if (path === "/account" || onboardingPath || weddingPath || eventPath || taskPath) {
     return <WorkspaceToasts>
       <WeddingPage path={path} weddingId={weddingPath?.[1] ?? eventPath?.[1] ?? taskPath?.[1]} taskPage={Boolean(taskPath)}
         eventPage={eventPath ? { mode: eventPath[2] === "new" ? "new" : eventPath[3] ? "edit" : eventPath[2] ? "view" : "list",
