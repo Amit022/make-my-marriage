@@ -49,7 +49,7 @@ function serialize(task: Record): WeddingTask {
 
 const listQuery = z.object({
   status: taskStatus.optional(), assigneeId: z.union([taskId, z.literal("unassigned")]).optional(),
-  eventId: taskId.optional(), due: z.enum(["overdue", "week", "none"]).optional(),
+  eventId: z.union([taskId, z.literal("wedding-wide")]).optional(), search: z.string().trim().max(160).optional(), due: z.enum(["overdue", "week", "none"]).optional(),
   cursor: taskId.optional(),
 });
 const updateInput = taskInput.partial().extend({ expectedRevision: z.number().int().positive() });
@@ -85,14 +85,15 @@ taskRouter.get("/:weddingId/tasks/due-next", plannerRoute(async (req, res, { wed
 taskRouter.get("/:weddingId/tasks", plannerRoute(async (req, res, { weddingId, timeZone, tasks }) => {
   const parsed = listQuery.safeParse(req.query);
   if (!parsed.success) return fail(res, 400, "VALIDATION_ERROR", "Check the task filters.");
-  const { status, assigneeId, eventId, due, cursor } = parsed.data;
+  const { status, assigneeId, eventId, search, due, cursor } = parsed.data;
   const today = new Date(taskToday(timeZone));
   const week = new Date(today.getTime() + 7 * 86_400_000);
   const base = { weddingId, archivedAt: null };
   const filters: Filter<Record> = {
     ...base, ...(status && { status }),
     ...(assigneeId && { assigneeId: assigneeId === "unassigned" ? null : new ObjectId(assigneeId) }),
-    ...(eventId && { eventId: new ObjectId(eventId) }),
+    ...(eventId && { eventId: eventId === "wedding-wide" ? null : new ObjectId(eventId) }),
+    ...(search && { title: { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }),
     ...(due === "none" && { dueAt: null }),
     ...(due === "week" && { dueAt: { $gte: today, $lt: week } }),
   };

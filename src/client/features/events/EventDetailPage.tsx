@@ -1,3 +1,4 @@
+import { LinkTaskDialog } from "../tasks/LinkTaskDialog.js";
 import { ExistingGuestDialog } from "./ExistingGuestDialog.js";
 import type { TaskOptions, WeddingTask } from "../../../shared/contracts/task.js";
 import { TaskDialog } from "../tasks/TasksWorkspace.js";
@@ -124,6 +125,7 @@ export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, on
 }
 
 function EventTasksCard({ path, eventId }: { path: string; eventId: string }) {
+  const [linking, setLinking] = useState(false);
   const [adding, setAdding] = useState(false);
   const [revision, setRevision] = useState(0);
   const [summary, setSummary] = useState<{ tasks: WeddingTask[]; total: number }>();
@@ -166,6 +168,12 @@ function EventTasksCard({ path, eventId }: { path: string; eventId: string }) {
         <p>{summary.tasks.length ? summary.tasks.slice(0, 3).map(({ title }) => title).join(", ") : "Add a task to plan this event."}</p>
       </> : <LoadingSkeleton label="Loading event tasks"><SkeletonBlock width="65%" /></LoadingSkeleton>}
     <Link to={path + eventQuery}>View tasks <Icon name="arrow_forward" /></Link>
+    <button type="button" className="event-detail-back" aria-haspopup="dialog" onClick={() => setLinking(true)}>Link existing task</button>
+    {linking && <LinkTaskDialog path={path} eventId={eventId} onClose={() => setLinking(false)} onSaved={() => {
+      setLinking(false);
+      setRevision((value) => value + 1);
+      showToast({ tone: "success", message: "Task linked to event." });
+    }} />}
     {adding && <TaskDialog path={path} eventId={eventId} options={options} onClose={() => setAdding(false)} onSaved={() => {
       setAdding(false);
       setRevision((value) => value + 1);
