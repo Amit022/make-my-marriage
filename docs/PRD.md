@@ -196,7 +196,8 @@ The guest directory lets couple admins list and add guests while keeping the sha
 
 ### 7.10 Organizer management
 
-- Couple/admins can invite and remove organizers.
+- Either Couple Admin can open **Invite organizer** on Overview and create a private link bound to the organizer’s email. The link is single-use and expires after seven days. Accepting it grants the **Manager** role in the existing wedding. Managers cannot invite organizers.
+- Couple admins can remove organizers once roster management is available.
 - Organizers can help manage the planning modules but cannot manage organizer membership or perform admin-only deletions.
 - Permission-aware controls should be apparent in the UI.
 

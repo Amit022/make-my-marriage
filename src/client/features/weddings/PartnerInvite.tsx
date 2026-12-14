@@ -3,15 +3,16 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "../../components/Icon.js";
 import { apiRequest, AuthApiError, authErrorMessage } from "../auth/auth-api.js";
 
-export function PartnerInviteDialog({ weddingId, pending, onPendingChange, onClose }: {
-  weddingId: string; pending: boolean; onPendingChange: (pending: boolean) => void; onClose: () => void;
+export function PlannerInviteDialog({ weddingId, kind, pending = false, onPendingChange, onClose }: {
+  weddingId: string; kind: "partner" | "organizer"; pending?: boolean; onPendingChange?: (pending: boolean) => void; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [url, setUrl] = useState("");
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const path = `/weddings/${weddingId}/partner-invite`;
+  const path = `/weddings/${weddingId}/${kind}-invite`;
+  const partner = kind === "partner";
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
@@ -25,8 +26,8 @@ export function PartnerInviteDialog({ weddingId, pending, onPendingChange, onClo
     setError("");
     try {
       const { token } = await apiRequest<{ token: string }>(path, { email });
-      onPendingChange(true);
-      setUrl(new URL(`/join-partner#partner=${token}`, location.origin).href);
+      onPendingChange?.(true);
+      setUrl(new URL(`/join-${kind}#${kind}=${token}`, location.origin).href);
     } catch (failure) { setError(authErrorMessage(failure)); }
     finally { setBusy(false); }
   }
@@ -35,8 +36,8 @@ export function PartnerInviteDialog({ weddingId, pending, onPendingChange, onClo
     aria-labelledby="partner-invite-title" onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
     <button type="button" className="event-dialog-close partner-invite-close" aria-label="Close" disabled={busy} onClick={onClose}><Icon name="close" /></button>
     <span className="sign-out-dialog-icon"><Icon name="group_add" /></span>
-    <h2 id="partner-invite-title">Invite your partner</h2>
-    <p>Your partner will join this wedding as a <strong>Couple Admin</strong>.</p>
+    <h2 id="partner-invite-title">{partner ? "Invite your partner" : "Invite an organizer"}</h2>
+    <p>{partner ? "Your partner" : "Your organizer"} will join this wedding as a <strong>{partner ? "Couple Admin" : "Manager"}</strong>.</p>
     {url ? <div className="partner-invite-result">
       <label htmlFor="partner-invite-link">Private invitation link</label>
       <div className="partner-invite-link-row">
@@ -48,8 +49,8 @@ export function PartnerInviteDialog({ weddingId, pending, onPendingChange, onClo
       </div>
       <p role="status">{copied ? "Link copied." : "Valid for 7 days and usable once by the invited email."}</p>
     </div> : <form onSubmit={generate}>
-      <label>Partner’s email<input name="email" type="email" maxLength={254} required autoFocus placeholder="partner@example.com" /></label>
-      <p>Share the link with your partner after creating it. A new link replaces any previous one.</p>
+      <label>{partner ? "Partner’s email" : "Organizer’s email"}<input name="email" type="email" maxLength={254} required autoFocus placeholder={`${kind}@example.com`} /></label>
+      <p>{partner ? "Share the link with your partner after creating it. A new link replaces any previous one." : "Copy and share the private link. Creating another link for the same email replaces the previous one."}</p>
       <div className="overview-profile-dialog-actions">
         <button className="button button-secondary" type="button" disabled={busy} onClick={onClose}>Cancel</button>
         <button className="button button-primary" type="submit" disabled={busy}>{pending ? "Replace invitation link" : "Create invitation link"}</button>
@@ -59,27 +60,28 @@ export function PartnerInviteDialog({ weddingId, pending, onPendingChange, onClo
   </dialog>;
 }
 
-export function JoinPartner() {
+export function JoinPlanner({ kind }: { kind: "partner" | "organizer" }) {
   const { hash } = useLocation();
   const navigate = useNavigate();
-  const token = /^#partner=([\w-]{43})$/.exec(hash)?.[1];
+  const invitation = /^#(partner|organizer)=([\w-]{43})$/.exec(hash);
+  const token = invitation?.[1] === kind ? invitation?.[2] : undefined;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function accept() {
     setBusy(true);
     setError("");
     try {
-      const { weddingId } = await apiRequest<{ weddingId: string }>("/weddings/partner-invite/accept", { token });
-      navigate(`/weddings/${weddingId}`, { replace: true });
+      const { weddingId } = await apiRequest<{ weddingId: string }>(`/weddings/${kind}-invite/accept`, { token });
+      navigate(`/weddings/${weddingId}${kind === "organizer" ? "/events" : ""}`, { replace: true });
     } catch (failure) {
       if (failure instanceof AuthApiError && failure.status === 401) navigate(`/sign-in${hash}`, { replace: true });
       else setError(authErrorMessage(failure));
     } finally { setBusy(false); }
   }
   return <main className="wedding-status partner-join">
-    <Icon name="group_add" /><h1>Join your partner’s wedding</h1>
+    <Icon name="group_add" /><h1>{kind === "partner" ? "Join your partner’s wedding" : "Join the wedding planning team"}</h1>
     {token ? <>
-      <p>Sign in with the invited email to join as a Couple Admin.</p>
+      <p>Sign in with the invited email to join as a {kind === "partner" ? "Couple Admin" : "Manager"}.</p>
       {error && <p role="alert">{error}</p>}
       <button type="button" className="button button-primary" disabled={busy} onClick={() => void accept()}>Accept invitation</button>
       <Link to={`/sign-in${hash}`}>Sign in with another account</Link>

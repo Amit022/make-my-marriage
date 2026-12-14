@@ -8,6 +8,7 @@ import { getMongoClient } from "../../infrastructure/mongodb/client.js";
 import { fail, privateRequests, resolvePlanner } from "../auth/session.js";
 import { isDuplicateKey } from "../auth/store.js";
 import { eventRouter } from "../events/routes.js";
+import { organizerRouter } from "./organizer.js";
 import { partnerRouter } from "./partner.js";
 import { taskRouter } from "../tasks/routes.js";
 import { guestRouter } from "../guests/routes.js";
@@ -21,6 +22,7 @@ const onboardingRequest = z.object({
 export const weddingRouter = Router();
 weddingRouter.use(privateRequests);
 weddingRouter.use(partnerRouter);
+weddingRouter.use(organizerRouter);
 weddingRouter.use(guestRouter);
 weddingRouter.use(eventRouter);
 weddingRouter.use(taskRouter);
