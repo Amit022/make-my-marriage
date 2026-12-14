@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from "react";
+import type { TaskOptions, WeddingTask } from "../../../shared/contracts/task.js";
+import { TaskDialog } from "../tasks/TasksWorkspace.js";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { eventStreamRequest, type WeddingEvent, type WeddingEventDetails } from "../../../shared/contracts/event.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { AddGuestDialog } from "../guests/AddGuestDialog.js";
 import { Icon } from "../../components/Icon.js";
-import { LoadingAction } from "../../components/LoadingSkeleton.js";
+import { LoadingAction, LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { eventDayLabel, eventTimeLabel, eventZoneLabel, localEventTime } from "./event-time.js";
 
@@ -75,10 +77,7 @@ export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, on
             <p>{counts.attending} attending · {counts.no_response} awaiting · {counts.not_attending} declined{counts.maybe ? ` · ${counts.maybe} maybe` : ""}</p>
             <Link to={guestPath + eventQuery}>Open By event <Icon name="arrow_forward" /></Link>
           </section>
-          <section className="event-detail-card">
-            <header><h3>Tasks</h3><Icon name="task_alt" /></header>
-            <Link to={tasksPath + eventQuery}>View tasks <Icon name="arrow_forward" /></Link>
-          </section>
+          <EventTasksCard path={tasksPath} eventId={event.id} />
           {([
             ["Expenses", "account_balance_wallet"],
             ["Day-of schedule", "schedule"],
@@ -102,6 +101,57 @@ export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, on
         }} />}
     </article>
   );
+}
+
+function EventTasksCard({ path, eventId }: { path: string; eventId: string }) {
+  const [adding, setAdding] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [summary, setSummary] = useState<{ tasks: WeddingTask[]; total: number }>();
+  const [failed, setFailed] = useState(false);
+  const [options, setOptions] = useState<TaskOptions>();
+  const showToast = useWorkspaceToast();
+  const eventQuery = `?eventId=${encodeURIComponent(eventId)}`;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest<{ tasks: WeddingTask[]; total: number }>(`${path}/due-next${eventQuery}`, undefined, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) { setSummary(data); setFailed(false); }
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [path, eventQuery, revision]);
+
+  useEffect(() => {
+    if (!adding) return;
+    const controller = new AbortController();
+    apiRequest<TaskOptions>(`${path}/options`, undefined, controller.signal)
+      .then((data) => { if (!controller.signal.aborted) setOptions(data); })
+      .catch(() => {
+        if (!controller.signal.aborted) showToast({ tone: "error", message: "Couldn’t load owner and event options." });
+      });
+    return () => controller.abort();
+  }, [adding, path, showToast]);
+
+  return <section className="event-detail-card">
+    <header>
+      <h3>Tasks</h3>
+      <button className="event-add-guest-icon event-add-task-icon" type="button" aria-label="Add task"
+        title="Add task" aria-haspopup="dialog" onClick={() => setAdding(true)}><Icon name="add" /></button>
+    </header>
+    {failed ? <p>Couldn’t load tasks. <button type="button" className="event-detail-back"
+      onClick={() => setRevision((value) => value + 1)}>Retry</button></p>
+      : summary ? <>
+        <strong>{summary.total} open {summary.total === 1 ? "task" : "tasks"}</strong>
+        <p>{summary.tasks.length ? summary.tasks.slice(0, 3).map(({ title }) => title).join(", ") : "Add a task to plan this event."}</p>
+      </> : <LoadingSkeleton label="Loading event tasks"><SkeletonBlock width="65%" /></LoadingSkeleton>}
+    <Link to={path + eventQuery}>View tasks <Icon name="arrow_forward" /></Link>
+    {adding && <TaskDialog path={path} eventId={eventId} options={options} onClose={() => setAdding(false)} onSaved={() => {
+      setAdding(false);
+      setRevision((value) => value + 1);
+      showToast({ tone: "success", message: "Task added." });
+    }} />}
+  </section>;
 }
 
 function StreamSettings({ event, path, onSaved }: {

@@ -818,3 +818,16 @@
 .event-add-guest-icon:focus-visible {
   background: var(--primary-soft);
 }
+
+.event-add-task-icon {
+  background: var(--primary-soft);
+}
+
+.event-add-task-icon:is(:hover, :focus-visible) {
+  background: var(--primary);
+  color: var(--white);
+}
+
+.event-planning-grid header .event-add-task-icon:is(:hover, :focus-visible) .material-symbols-outlined {
+  color: inherit;
+}

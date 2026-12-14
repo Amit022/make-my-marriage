@@ -67,8 +67,11 @@ taskRouter.get("/:weddingId/tasks/options", plannerRoute(async (_req, res, { wed
     events: activeEvents.map(({ _id, name }) => ({ id: _id.toHexString(), name })) });
 }));
 
-taskRouter.get("/:weddingId/tasks/due-next", plannerRoute(async (_req, res, { weddingId, tasks }) => {
-  const open = { weddingId, archivedAt: null, status: { $ne: "done" as const } };
+taskRouter.get("/:weddingId/tasks/due-next", plannerRoute(async (req, res, { weddingId, tasks }) => {
+  const event = taskId.optional().safeParse(req.query.eventId);
+  if (!event.success) return fail(res, 400, "VALIDATION_ERROR", "Choose a valid event.");
+  const open = { weddingId, archivedAt: null, status: { $ne: "done" as const },
+    ...(event.data && { eventId: new ObjectId(event.data) }) };
   const [dated, total] = await Promise.all([
     tasks.find({ ...open, dueAt: { $type: "date" } }).sort({ dueAt: 1, _id: 1 }).limit(4).toArray(),
     tasks.countDocuments(open),
