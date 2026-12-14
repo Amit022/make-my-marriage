@@ -147,7 +147,7 @@ export function TasksWorkspace({ wedding }: { wedding: WeddingSummary }) {
   </section>;
 }
 
-function TaskDialog({ path, task, eventId, options, onClose, onSaved }: {
+export function TaskDialog({ path, task, eventId, options, onClose, onSaved }: {
   path: string; task?: WeddingTask; eventId: string; options?: TaskOptions; onClose: () => void; onSaved: () => void;
 }) {
   const [noDue, setNoDue] = useState(Boolean(task && !task.dueDate));

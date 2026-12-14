@@ -1,7 +1,10 @@
-import { TasksWorkspace } from "../tasks/TasksWorkspace.js";
+import { EventForm } from "../events/EventForm.js";
+import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
+import { taskLabels, taskToday, type TaskOptions, type WeddingTask } from "../../../shared/contracts/task.js";
+import { TaskDialog, TasksWorkspace } from "../tasks/TasksWorkspace.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { EventsWorkspace, type EventPage } from "../events/EventsWorkspace.js";
+import { EventDialog, EventsWorkspace, type EventPage } from "../events/EventsWorkspace.js";
 import { eventTimeLabel, localEventTime } from "../events/event-time.js";
 import { apiRequest } from "../auth/auth-api.js";
 import { LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
@@ -41,13 +44,6 @@ const events = [
   { name: "Wedding Ceremony", date: 15, time: "11:00 AM", place: "Courtyard Pavilion", label: "Live ready", tone: "rose", invited: 220, confirmed: 184 },
 ];
 
-const tasks = [
-  { name: "Confirm sound check with DJ", owner: "Arjun · Sangeet Evening", status: "Overdue · Oct 2", tone: "red", done: false },
-  { name: "Finalize Mehendi seating layout", owner: "Ananya · Mehendi Courtyard", status: "Due Oct 8", tone: "neutral", done: false },
-  { name: "Test YouTube Live stream key", owner: "Rohan · Wedding Ceremony", status: "Due Oct 14", tone: "neutral", done: false },
-  { name: "Share digital invitation link", owner: "Meera · All events", status: "Done", tone: "green", done: true },
-];
-
 function weddingCountdown(weddingDate: string, timeZone: string) {
   const fields = new Intl.DateTimeFormat("en", {
     timeZone, year: "numeric", month: "2-digit", day: "2-digit",
@@ -65,8 +61,8 @@ function PreviewAction({ children, className, icon }: { children: ReactNode; cla
   </button>;
 }
 
-function Panel({ id, title, subtitle, action, actionPath, summary, footerAction, footerPath, children }: {
-  id: string; title: string; subtitle: string; action: string; actionPath?: string; summary: string; footerAction: string; footerPath?: string; children: ReactNode;
+function Panel({ id, title, subtitle, action, actionPath, summary, footerAction, onFooterAction, children }: {
+  id: string; title: string; subtitle: string; action: string; actionPath?: string; summary: string; footerAction: string; onFooterAction?: () => void; children: ReactNode;
 }) {
   return (
     <section className="overview-panel" id={id} aria-labelledby={`${id}-title`}>
@@ -78,7 +74,7 @@ function Panel({ id, title, subtitle, action, actionPath, summary, footerAction,
         <p>{subtitle}</p>
       </header>
       <div className="overview-panel-body">{children}</div>
-      <footer className="overview-panel-footer"><span>{summary}</span>{footerPath ? <Link className="overview-text-action" to={footerPath}>{footerAction}</Link> : <PreviewAction>{footerAction}</PreviewAction>}</footer>
+      <footer className="overview-panel-footer"><span>{summary}</span>{onFooterAction ? <button type="button" className="overview-text-action" onClick={onFooterAction}>{footerAction}</button> : <PreviewAction>{footerAction}</PreviewAction>}</footer>
     </section>
   );
 }
@@ -87,6 +83,12 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   wedding: WeddingSummary; settings: ReactNode; displayName: string; guestPage?: GuestPage; eventPage?: EventPage; taskPage?: boolean; role: WeddingMembership["role"];
 }) {
   const [sample, setSample] = useState(true);
+  const [dialog, setDialog] = useState<"event" | "task" | null>(null);
+  const [eventBusy, setEventBusy] = useState(false);
+  const [eventRevision, setEventRevision] = useState(0);
+  const [taskRevision, setTaskRevision] = useState(0);
+  const [taskOptions, setTaskOptions] = useState<TaskOptions>();
+  const showToast = useWorkspaceToast();
   const { hash } = useLocation();
   useEffect(() => {
     if (!guestPage && !eventPage && !taskPage && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
@@ -95,6 +97,19 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const guestsPath = `${workspacePath}/guests`;
   const tasksPath = `${workspacePath}/tasks`;
   const eventsPath = `${workspacePath}/events`;
+  const overview = !guestPage && !eventPage && !taskPage;
+  useEffect(() => {
+    if (!overview) return;
+    const controller = new AbortController();
+    apiRequest<TaskOptions>(`${tasksPath}/options`, undefined, controller.signal)
+      .then((data) => { if (!controller.signal.aborted) setTaskOptions(data); })
+      .catch(() => { if (!controller.signal.aborted) setTaskOptions(undefined); });
+    return () => controller.abort();
+  }, [overview, tasksPath, eventRevision]);
+
+  const openEvent = () => setDialog("event");
+  const openTask = () => setDialog("task");
+  const closeDialog = () => setDialog(null);
   const countdown = weddingCountdown(wedding.weddingDate, wedding.timeZone);
   const couple = `${wedding.brideName} & ${wedding.groomName}`;
 
@@ -145,7 +160,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             <RoleBadge role={role} />
           </div>
           {settings}
-          {!guestPage && !eventPage && !taskPage && <Link className="button button-primary overview-create" to={`${eventsPath}/new`}><Icon name="add" /> Create event</Link>}
+          {!guestPage && !eventPage && !taskPage && <button type="button" className="button button-primary overview-create" onClick={openEvent}><Icon name="add" /> Create event</button>}
         </div>
       </header>
 
@@ -164,9 +179,13 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
           </header>
 
           <div className="overview-quick-actions" aria-label="Planning actions">
-            {actions.map(([icon, label]) => label === "Add guest" || label === "Create event" || label === "Add task"
-              ? <Link key={label} className="overview-action-pill" to={label === "Add task" ? `${tasksPath}?new=1` : `${label === "Add guest" ? guestsPath : eventsPath}/new`}><Icon name={icon} /> {label}</Link>
-              : <PreviewAction key={label} className="overview-action-pill" icon={icon}>{label}</PreviewAction>)}
+            {actions.map(([icon, label]) => {
+              if (label === "Add guest") return <Link key={label} className="overview-action-pill" to={`${guestsPath}/new`}><Icon name={icon} /> {label}</Link>;
+              const onClick = label === "Add task" ? openTask : label === "Create event" ? openEvent : undefined;
+              return onClick
+                ? <button key={label} type="button" className="overview-action-pill" onClick={onClick}><Icon name={icon} /> {label}</button>
+                : <PreviewAction key={label} className="overview-action-pill" icon={icon}>{label}</PreviewAction>;
+            })}
           </div>
 
           <section className="overview-attention" aria-labelledby="attention-title">
@@ -189,7 +208,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
           </section>
 
           <div className="overview-panels">
-            <UpcomingEvents wedding={wedding} path={eventsPath} />
+            <UpcomingEvents wedding={wedding} path={eventsPath} revision={eventRevision} onAdd={openEvent} />
 
             <Panel id="guests" title="Guest RSVPs by event" subtitle={sample ? "184 confirmed · 36 awaiting reply" : "No guest responses yet"}
               action="Guest list" actionPath={guestsPath} summary="Guests reply via their invitation link" footerAction="Send reminder">
@@ -204,16 +223,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
               ))}</ul> : <p>Responses will appear when guests RSVP to an event.</p>}
             </Panel>
 
-            <Panel id="tasks" title="Tasks due next" subtitle="Check off items or assign to an organizer" action="See all tasks" actionPath={tasksPath} footerPath={`${tasksPath}?new=1`}
-              summary={sample ? "3 open · 1 completed" : "No tasks yet"} footerAction="+ Add task">
-              {sample ? <ul className="overview-rows overview-task-rows">{tasks.map((task) => (
-                <li key={task.name}>
-                  <span className="overview-check" data-done={task.done} aria-label={task.done ? "Completed" : "Open"}>{task.done && <Icon name="check" />}</span>
-                  <div><h3>{task.done ? <s>{task.name}</s> : task.name}</h3><p>{task.owner}</p></div>
-                  <span className="overview-tag" data-tone={task.tone}>{task.status}</span>
-                </li>
-              ))}</ul> : <p>Your upcoming tasks will appear here.</p>}
-            </Panel>
+            <UpcomingTasks path={tasksPath} timeZone={wedding.timeZone} options={taskOptions} revision={taskRevision} onAdd={openTask} />
 
             <Panel id="budget" title="Budget snapshot" subtitle="Agreed vendor costs and payments" action="Budget & vendors"
               summary={sample ? "58% of agreed budget paid" : `Wedding currency: ${wedding.currency}`} footerAction="+ Add expense">
@@ -233,6 +243,19 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
           </div>
         </>}
       </main>
+      {overview && dialog === "event" && <EventDialog title="Create event"
+        subtitle="Only the event name, date, start time, and venue are required." busy={eventBusy} onClose={closeDialog}>
+        <EventForm apiPath={eventsPath} defaultZone={wedding.timeZone} onCancel={closeDialog} onBusy={setEventBusy} onSaved={() => {
+          closeDialog();
+          setEventRevision((value) => value + 1);
+          showToast({ tone: "success", message: "Event created." });
+        }} />
+      </EventDialog>}
+      {overview && dialog === "task" && <TaskDialog path={tasksPath} eventId="" options={taskOptions} onClose={closeDialog} onSaved={() => {
+        closeDialog();
+        setTaskRevision((value) => value + 1);
+        showToast({ tone: "success", message: "Task added." });
+      }} />}
 
       {!guestPage && !eventPage && !taskPage && <footer className="overview-preview-footer">
         <span>Workspace view preview</span>
@@ -245,22 +268,22 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   );
 }
 
-function UpcomingEvents({ wedding, path }: { wedding: WeddingSummary; path: string }) {
+function UpcomingEvents({ wedding, path, revision, onAdd }: { wedding: WeddingSummary; path: string; revision: number; onAdd: () => void }) {
   const [events, setEvents] = useState<WeddingEvent[]>();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     apiRequest<EventList>(`${path}?state=upcoming&limit=3`, undefined, controller.signal)
-      .then(({ events }) => { if (!controller.signal.aborted) setEvents(events); })
+      .then(({ events }) => { if (!controller.signal.aborted) { setEvents(events); setFailed(false); } })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, [path]);
+  }, [path, revision]);
 
   return (
     <Panel id="events" title="Upcoming events" subtitle="Chronological schedule for your weekend"
       action="See all events" actionPath={path} summary={events?.length ? "Next events on your schedule" : ""}
-      footerAction="+ Add event" footerPath={`${path}/new`}>
+      footerAction="+ Add event" onFooterAction={onAdd}>
       {failed ? <p>Couldn’t load upcoming events.</p> : !events ? (
         <LoadingSkeleton label="Loading upcoming events"><SkeletonBlock width="65%" /></LoadingSkeleton>
       ) : events.length ? (
@@ -276,4 +299,41 @@ function UpcomingEvents({ wedding, path }: { wedding: WeddingSummary; path: stri
       ) : <p>No upcoming events yet.</p>}
     </Panel>
   );
+}
+
+function UpcomingTasks({ path, timeZone, options, revision, onAdd }: {
+  path: string; timeZone: string; options?: TaskOptions; revision: number; onAdd: () => void;
+}) {
+  const [result, setResult] = useState<{ tasks: WeddingTask[]; total: number }>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const today = taskToday(timeZone);
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest<{ tasks: WeddingTask[]; total: number }>(`${path}/due-next`, undefined, controller.signal)
+      .then((data) => { if (!controller.signal.aborted) { setResult(data); setFailed(false); } })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [path, revision, retry]);
+
+  return <Panel id="tasks" title="Tasks due next" subtitle="Open tasks in due-date order"
+    action="See all tasks" actionPath={path} summary={result ? `${result.total} open` : ""}
+    footerAction="+ Add task" onFooterAction={onAdd}>
+    {failed ? <p>Couldn’t load tasks. <button type="button" className="overview-text-action"
+      onClick={() => { setFailed(false); setRetry((value) => value + 1); }}>Retry</button></p>
+      : !result ? <LoadingSkeleton label="Loading tasks due next"><SkeletonBlock width="65%" /></LoadingSkeleton>
+      : result.tasks.length ? <ul className="overview-rows overview-task-rows">{result.tasks.map((task) => {
+        const overdue = task.dueDate && task.dueDate < today;
+        const owner = options?.owners.find(({ id }) => id === task.assigneeId)?.name;
+        const event = options?.events.find(({ id }) => id === task.eventId)?.name;
+        const due = task.dueDate && new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(task.dueDate));
+        return <li key={task.id}>
+          <span className="overview-check" aria-hidden="true" />
+          <div><h3>{task.title}</h3><p>{[owner ?? (task.assigneeId ? "Assigned" : "Unassigned"), event].filter(Boolean).join(" · ")}</p></div>
+          <span className="overview-tag" data-tone={overdue ? "red" : "neutral"}>
+            {due ? `${overdue ? "Overdue · " : "Due "}${due}` : taskLabels[task.status]}
+          </span>
+        </li>;
+      })}</ul> : <p>No open tasks yet.</p>}
+  </Panel>;
 }
