@@ -250,8 +250,9 @@
   cursor: pointer;
 }
 
-.overview-action-pill[aria-haspopup="dialog"]:is(:hover, :focus-visible) {
+.overview-quick-actions :is(a, button:not(:disabled)).overview-action-pill:is(:hover, :focus-visible) {
   border-color: var(--primary);
+  color: var(--primary);
 }
 
 .overview-action-pill .material-symbols-outlined,
