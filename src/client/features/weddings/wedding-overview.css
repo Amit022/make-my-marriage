@@ -866,7 +866,7 @@
 }
 .overview-hero-secondary:is(:hover, :focus-visible) { background: #ffffff36; color: white; }
 
-.overview-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 1.4vw, 20px); }
+.overview-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, .75vw, 12px); }
 .overview-stat { display: grid; align-content: start; gap: 6px; min-height: 0; padding: clamp(11px, 1.2vw, 16px); }
 .overview-stat > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
 .overview-stat .overview-tag { display: grid; place-items: center; padding: 0; flex: 0 0 36px; height: 36px; }
@@ -878,7 +878,7 @@
   align-items: center;
   padding: 0;
 }
-.overview-layout-modern .overview-panels { gap: clamp(12px, 1.45vw, 22px); }
+.overview-layout-modern .overview-panels { gap: clamp(8px, .75vw, 12px); }
 .overview-layout-modern .overview-panel { padding: clamp(16px, 1.9vw, 28px); }
 .overview-layout-modern .overview-panel h2 { font-size: clamp(17px, 1.5vw, 22px); }
 .overview-layout-modern .overview-event-link { grid-template-columns: auto minmax(0, 1fr) auto; }
@@ -928,9 +928,6 @@
   .overview-layout-modern .overview-panel h2 { font-size: 23px; }
   .overview-layout-modern .overview-hero-actions .button,
   .overview-layout-modern .overview-topbar .overview-create { min-height: 42px; }
-  .overview-layout-modern .overview-event-link { padding-block: 16px; }
-  .overview-layout-modern .overview-event-row:first-child .overview-event-link { padding-top: 0; }
-  .overview-layout-modern .overview-event-row:last-child .overview-event-link { padding-bottom: 0; }
 }
 
 .overview-invitation-preview {
@@ -941,6 +938,15 @@
 .overview-invitation-preview .invitation-ornament { margin-bottom: 16px; }
 .overview-invitation-preview .invitation-response { margin-top: 20px; }
 .overview-invitation-preview .invitation-choices .button { min-width: 0; padding-inline: 6px; }
+
+/* Give the highlight the same inset at the first and last rows. */
+.overview-layout-modern .overview-event-row .overview-event-link,
+.overview-layout-modern .overview-task-rows > li {
+  padding-block: 12px;
+}
+
+.overview-layout-modern .overview-rsvps { gap: 3px; }
+.overview-layout-modern .overview-rsvps > li { padding-block: 9px; }
 
 .overview-layout-modern :is(.overview-event-row, .overview-rsvps > li, .overview-task-rows > li) {
   position: relative;
