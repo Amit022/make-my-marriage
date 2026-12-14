@@ -6,9 +6,9 @@ import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { eventInstant, eventZoneLabel, localEventTime } from "./event-time.js";
 
-export function EventForm({ apiPath, defaultZone, event, onboardingDate, onCancel, onSaved, onBusy }: {
+export function EventForm({ apiPath, defaultZone, event, onboardingDate, onBack, onCancel, onSaved, onBusy }: {
   apiPath: string; defaultZone: string; event?: WeddingEvent; onboardingDate?: string;
-  onCancel: () => void; onSaved: (saved: WeddingEvent) => void; onBusy?: (busy: boolean) => void;
+  onBack?: () => void; onCancel: () => void; onSaved: (saved: WeddingEvent) => void; onBusy?: (busy: boolean) => void;
 }) {
   const start = event && localEventTime(event.startsAt, event.timeZone);
   const end = event?.endsAt && localEventTime(event.endsAt, event.timeZone);
@@ -69,29 +69,35 @@ export function EventForm({ apiPath, defaultZone, event, onboardingDate, onCance
 
   return (
     <form className="event-form" onSubmit={submit}>
+      {onboardingDate && <header className="onboarding-card-heading">
+        <button type="button" className="button button-secondary onboarding-skip" disabled={saving} onClick={onCancel}>Skip for now</button>
+        <p className="wedding-onboarding-step-label">Step 2 of 2 · Optional</p>
+        <h2 id="onboarding-event-title">Create your first event</h2>
+        <p>Add one celebration to start your schedule, or skip and set up events later.</p>
+      </header>}
       <div className="event-form-fields">
         {!event && <fieldset className="event-suggestions">
-          <legend>Quick suggestions (editable)</legend>
+          <legend>{onboardingDate ? "Quick suggestions" : "Quick suggestions (editable)"}</legend>
           <div>
             {eventSuggestions.map((suggestion) => <button key={suggestion.type} type="button" disabled={saving}
               aria-pressed={eventType === suggestion.type} onClick={() => {
                 setEventType(suggestion.type);
                 setName(suggestion.name);
               }}>{suggestion.name}</button>)}
-            <button type="button" className="event-custom-suggestion" disabled={saving} onClick={() => {
+            {!onboardingDate && <button type="button" className="event-custom-suggestion" disabled={saving} onClick={() => {
               setEventType("custom");
               setName("");
-            }}>Start from scratch</button>
+            }}>Start from scratch</button>}
           </div>
         </fieldset>}
         <label>
-          <span>Event name <b aria-hidden="true">*</b><small className="event-guest-label">Shown to guests</small></span>
+          <span>Event name <b aria-hidden="true">*</b>{!onboardingDate && <small className="event-guest-label">Shown to guests</small>}</span>
           <input name="name" value={name} onChange={(change) => setName(change.target.value)} autoFocus required maxLength={120} placeholder="e.g. Sangeet" />
         </label>
         <div className="event-form-row event-date-row">
           <label><span>Date <b aria-hidden="true">*</b></span><input name="date" type="date" required defaultValue={start?.date ?? onboardingDate} /></label>
           <label><span>Start time <b aria-hidden="true">*</b></span><input name="startTime" type="time" required defaultValue={start?.time} /></label>
-          <label><span>End time <small>Optional</small></span><input name="endTime" type="time" defaultValue={end ? end.time : ""} /></label>
+          {!onboardingDate && <label><span>End time <small>Optional</small></span><input name="endTime" type="time" defaultValue={end ? end.time : ""} /></label>}
         </div>
         {!onboardingDate && <label>
           <span>Event time zone {!event && <small>Defaults to wedding time zone</small>}</span>
@@ -101,7 +107,7 @@ export function EventForm({ apiPath, defaultZone, event, onboardingDate, onCance
         </label>}
         <div className={onboardingDate ? undefined : "event-form-row"}>
           <label>
-            <span>Venue or location name <b aria-hidden="true">*</b><small className="event-guest-label">Shown to guests</small></span>
+            <span>{onboardingDate ? "Venue" : "Venue or location name"} <b aria-hidden="true">*</b>{!onboardingDate && <small className="event-guest-label">Shown to guests</small>}</span>
             <input name="venue" required maxLength={160} defaultValue={event?.location.name} placeholder="e.g. Darbar Hall" />
           </label>
           {!onboardingDate && <label>
@@ -122,9 +128,12 @@ export function EventForm({ apiPath, defaultZone, event, onboardingDate, onCance
         {error && <p className="wedding-field-error" role="alert">{error}</p>}
       </div>
       <footer className="event-dialog-actions">
-        <button className="button button-secondary" type="button" onClick={onCancel} disabled={saving}>{onboardingDate ? "Skip for now" : "Cancel"}</button>
+        {onboardingDate && onBack && <div className="onboarding-back-row">
+          <button className="button button-secondary" type="button" onClick={onBack} disabled={saving}>← Back</button>
+        </div>}
+        <button className="button button-secondary" type="button" onClick={onCancel} disabled={saving}>{onboardingDate ? "Skip & create workspace" : "Cancel"}</button>
         <button className="button button-primary" type="submit" disabled={saving} aria-busy={saving}>
-          <LoadingAction pending={saving}>{event ? "Save changes" : onboardingDate ? "Create wedding workspace" : "Create event"}</LoadingAction>
+          <LoadingAction pending={saving}>{event ? "Save changes" : onboardingDate ? "Create workspace ✓" : "Create event"}</LoadingAction>
         </button>
       </footer>
     </form>

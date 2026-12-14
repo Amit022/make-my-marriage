@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { OnboardingLayout } from "./OnboardingLayout.js";
 import { EventForm } from "../events/EventForm.js";
 import { Icon } from "../../components/Icon.js";
 import { FormSelect } from "../../components/FormSelect.js";
@@ -41,16 +42,20 @@ const titleLimit = 120;
 type FieldErrors = Partial<Record<keyof WeddingDetails, string>>;
 
 export function WeddingOnboarding({
-  onCreated, onConflict, initialWedding, onCancel, eventWedding, onFinish,
+  onCreated, onConflict, initialWedding, onCancel, setupWedding, eventStep = false, onFinish, onBack, profile,
 }: {
   onCreated: (wedding: WeddingSummary) => void;
-  eventWedding?: WeddingSummary;
+  setupWedding?: WeddingSummary;
+  eventStep?: boolean;
+  onBack?: () => void;
+  profile?: ReactNode;
   onFinish?: () => void;
   onConflict?: () => void;
   initialWedding?: WeddingSummary;
   onCancel?: () => void;
 }) {
-  const { id, ...initialDetails } = initialWedding ?? {};
+  const { id, ...initialDetails } = initialWedding ?? setupWedding ?? {};
+  const editing = Boolean(initialWedding);
   const [details, setDetails] = useState<WeddingDetails>(() => ({
     brideName: "", groomName: "", displayName: "", weddingDate: "", primaryLocation: "",
     description: "", timeZone: deviceTimeZone, currency: "INR", ...initialDetails,
@@ -155,7 +160,7 @@ export function WeddingOnboarding({
     }
   }
 
-  const preview = eventWedding ?? details;
+  const preview = eventStep && setupWedding ? setupWedding : details;
   const title = preview.displayName.trim() || example.displayName;
   const bride = preview.brideName.trim() || example.brideName;
   const groom = preview.groomName.trim() || example.groomName;
@@ -169,9 +174,25 @@ export function WeddingOnboarding({
     ? `We’re celebrating our wedding in ${place} with family and friends.`
     : "A celebration of our wedding with family and friends.";
 
+  const descriptionField = (
+      <div className="wedding-suggested-field">
+        <div className="wedding-label-line">
+          <label htmlFor="description">{editing ? "Description" : "Short description"}</label>
+          {editing ? suggestion("description", suggestedDescription) : <small>Optional</small>}
+        </div>
+        <textarea {...fieldProps("description")} placeholder={example.description} maxLength={1000}
+          onChange={(event) => change("description", event.target.value)} />
+        {fieldError("description")}
+      </div>
+  );
+
   const form = (
-    <form className="wedding-form" onSubmit={submit} noValidate aria-label={id ? "Edit wedding" : "Create your wedding workspace"}>
-      {!id && <p className="wedding-onboarding-step-label">Step 1 of 2</p>}
+    <form className="wedding-form" onSubmit={submit} noValidate aria-label={editing ? "Edit wedding" : "Wedding details"}>
+      {!editing && <header className="onboarding-card-heading">
+        <p className="wedding-onboarding-step-label">Step 1 of 2</p>
+        <h2>Tell us about your wedding</h2>
+        <p>You’ll start as Couple Admin and can invite your partner or organizers anytime.</p>
+      </header>}
       <div className="wedding-form-row">
         {textField("brideName", "Bride’s name", 80)}
         {textField("groomName", "Groom’s name", 80)}
@@ -179,7 +200,7 @@ export function WeddingOnboarding({
       <div className="wedding-suggested-field">
         <div className="wedding-label-line">
           <label htmlFor="displayName">Wedding title <span aria-hidden="true">*</span></label>
-          {suggestion("displayName", suggestedTitle)}
+          {editing && suggestion("displayName", suggestedTitle)}
         </div>
         <input {...fieldProps("displayName")} placeholder={example.displayName} maxLength={titleLimit}
           onChange={(event) => change("displayName", event.target.value)} required />
@@ -189,47 +210,41 @@ export function WeddingOnboarding({
         {textField("weddingDate", "Wedding date", 10)}
         {textField("primaryLocation", "Event place", 160)}
       </div>
-      <div className="wedding-suggested-field">
-        <div className="wedding-label-line">
-          <label htmlFor="description">Description</label>
-          {suggestion("description", suggestedDescription)}
-        </div>
-        <textarea {...fieldProps("description")} placeholder={example.description} maxLength={1000}
-          onChange={(event) => change("description", event.target.value)} />
-        {fieldError("description")}
+      {editing && descriptionField}
+      <div className={editing ? "wedding-edit-selects" : "wedding-form-row"}>
+        <label>
+          <span className="wedding-label-line">
+            <span>Time zone <span aria-hidden="true">*</span></span>
+            </span>
+          <FormSelect {...fieldProps("timeZone")} onChange={(event) => change("timeZone", event.target.value)} required>
+            <option value="">Select a time zone</option>
+            {weddingTimeZones.map((zone) => (
+              <option key={zone} value={zone}>{["Asia/Kolkata", "Asia/Calcutta"].includes(zone) ? "India Standard Time — Asia/Kolkata" : zone.replaceAll("_", " ")}</option>
+            ))}
+          </FormSelect>
+          {fieldError("timeZone")}
+        </label>
+        <label>
+          <span>Currency <span aria-hidden="true">*</span></span>
+          <FormSelect {...fieldProps("currency")} onChange={(event) => change("currency", event.target.value)} required>
+            <option value="">Select a currency</option>
+            {weddingCurrencies.map((code) => <option key={code} value={code}>{code === "INR" && !editing ? "INR — Indian Rupee (₹)" : currencyLabel(code)}</option>)}
+          </FormSelect>
+          {fieldError("currency")}
+        </label>
       </div>
-      <label>
-        <span className="wedding-label-line">
-          <span>Time zone <span aria-hidden="true">*</span></span>
-          {!id && deviceTimeZone && details.timeZone === deviceTimeZone && <small>Suggested from device</small>}
-        </span>
-        <FormSelect {...fieldProps("timeZone")} onChange={(event) => change("timeZone", event.target.value)} required>
-          <option value="">Select a time zone</option>
-          {weddingTimeZones.map((zone) => (
-            <option key={zone} value={zone}>{zone === "Asia/Kolkata" ? "India Standard Time — Asia/Kolkata" : zone.replaceAll("_", " ")}</option>
-          ))}
-        </FormSelect>
-        {fieldError("timeZone")}
-      </label>
-      <label>
-        <span>Currency <span aria-hidden="true">*</span></span>
-        <FormSelect {...fieldProps("currency")} onChange={(event) => change("currency", event.target.value)} required>
-          <option value="">Select a currency</option>
-          {weddingCurrencies.map((code) => <option key={code} value={code}>{currencyLabel(code)}</option>)}
-        </FormSelect>
-        {fieldError("currency")}
-      </label>
+      {!editing && descriptionField}
       {error && <p className="wedding-field-error" role="alert">{error}</p>}
       <div className="wedding-submit">
         <button className="button button-primary" disabled={saving} aria-busy={saving} type="submit">
-          <LoadingAction pending={saving}>{id ? "Save changes" : "Next"}</LoadingAction>
+          <LoadingAction pending={saving}>{editing ? "Save changes" : <>Next: Create event <Icon name="arrow_forward" /></>}</LoadingAction>
         </button>
         {onCancel && <button className="button button-plain" type="button" onClick={dismiss} disabled={saving}>Cancel</button>}
       </div>
     </form>
   );
 
-  if (id) {
+  if (editing) {
     return (
       <dialog className="wedding-dialog wedding-edit-dialog" ref={dialog} aria-labelledby="edit-wedding-title"
         onCancel={(event) => {
@@ -242,44 +257,14 @@ export function WeddingOnboarding({
     );
   }
 
-  return (
-    <main className="wedding-onboarding">
-      <div className="wedding-onboarding-preview">
-        <header className="wedding-intro">
-          <h1>Bring your wedding to life</h1>
-          <p>Set up a private space to plan your wedding together.</p>
-        </header>
-        <section className="wedding-preview" aria-label="Wedding workspace preview">
-          <div className="wedding-preview-top">
-            <div className="wedding-preview-label">
-              <span className="wedding-initials" aria-hidden="true">{bride[0]}&amp;{groom[0]}</span>
-              <span><Icon name="lock" /> Private workspace</span>
-            </div>
-            <h2>{title}</h2>
-            <p>{bride} &amp; {groom}</p>
-            <div className="wedding-meta">
-              <span><Icon name="calendar_today" /> {preview.weddingDate ? formatWeddingDate(preview.weddingDate) : "Nov 14, 2026"}</span>
-              <span><Icon name="location_on" /> {preview.primaryLocation.trim() || example.primaryLocation}</span>
-            </div>
-          </div>
-          <div className="wedding-preview-body">
-            <p>{preview.description.trim() || example.description}</p>
-            <dl>
-              <div><dt>Time zone</dt><dd>{preview.timeZone || "Asia/Kolkata"}</dd></div>
-              <div><dt>Currency</dt><dd>{currencyLabel(preview.currency || "INR")}</dd></div>
-            </dl>
-          </div>
-        </section>
-      </div>
-      {eventWedding && onFinish ? <section className="wedding-event-step" aria-labelledby="onboarding-event-title">
-        <header>
-          <p className="wedding-onboarding-step-label">Step 2 of 2 · Optional</p>
-          <h2 id="onboarding-event-title">Add your first event</h2>
-          <p>Add a ceremony and finish setup, or skip for now and add events from your dashboard.</p>
-        </header>
-        <EventForm apiPath={`/weddings/${encodeURIComponent(eventWedding.id)}/events`}
-          onboardingDate={eventWedding.weddingDate} defaultZone={eventWedding.timeZone} onCancel={onFinish} onSaved={onFinish} />
-      </section> : form}
-    </main>
-  );
+  return <OnboardingLayout eventStep={eventStep} profile={profile} preview={<>
+    <h2>{title}</h2>
+    <p>{bride} &amp; {groom} <span aria-hidden="true">·</span> {preview.weddingDate ? formatWeddingDate(preview.weddingDate) : "Nov 14, 2027"} <span aria-hidden="true">·</span> {preview.primaryLocation.trim() || example.primaryLocation}</p>
+  </>}>
+    {eventStep && setupWedding && onFinish ? <section className="onboarding-event-card" aria-labelledby="onboarding-event-title">
+      <EventForm apiPath={`/weddings/${encodeURIComponent(setupWedding.id)}/events`}
+        onboardingDate={setupWedding.weddingDate} defaultZone={setupWedding.timeZone}
+        onBack={onBack} onCancel={onFinish} onSaved={onFinish} />
+    </section> : form}
+  </OnboardingLayout>;
 }

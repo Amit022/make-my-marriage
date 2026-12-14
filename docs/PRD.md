@@ -121,7 +121,7 @@ The initial Overview opens after onboarding and is available to couple admins. I
 - A couple member can create an account with email and password and create a wedding workspace. Account creation does not require email verification.
 - After signup, the new couple member starts a session and opens onboarding. The bride’s name, groom’s name, wedding title, wedding date, event place, time zone, and currency are required. Description is optional. An organizer or guest cannot create a workspace.
 - New weddings default to INR. The couple can select a different currency during setup.
-- After saving wedding details with **Next**, onboarding replaces the right-hand form with an optional first-event form. The wedding preview stays visible. The form defaults to the wedding date and time zone. **Create wedding workspace** saves the first event and opens Overview. **Skip for now** opens Overview without adding an event.
+- After saving wedding details with **Next: Create event**, onboarding replaces the right-hand card with an optional first-event form. The split photo and wedding preview stay visible. The form defaults to the wedding date and time zone. **Back** reopens the saved wedding details for editing. **Create workspace** saves the event and opens Overview. **Skip for now** and **Skip & create workspace** open Overview without adding an event.
 - After setup, the dashboard offers a persistent **Create event** action.
 - Setup progress can be resumed later.
 
