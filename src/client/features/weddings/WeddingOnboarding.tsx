@@ -184,11 +184,6 @@ export function WeddingOnboarding({
     }
   }
 
-  const preview = eventStep && setupWedding ? setupWedding : details;
-  const title = preview.displayName.trim() || example.displayName;
-  const bride = preview.brideName.trim() || example.brideName;
-  const groom = preview.groomName.trim() || example.groomName;
-
   const brideFirstName = details.brideName.trim().split(/\s+/, 1)[0];
   const groomFirstName = details.groomName.trim().split(/\s+/, 1)[0];
   const namedTitle = `${brideFirstName} & ${groomFirstName}’s Wedding`;
@@ -202,7 +197,7 @@ export function WeddingOnboarding({
       <div className="wedding-suggested-field">
         <div className="wedding-label-line">
           <label htmlFor="description">{editing ? "Description" : "Short description"}</label>
-          {editing ? suggestion("description", suggestedDescription) : <small>Optional</small>}
+          {suggestion("description", suggestedDescription)}
         </div>
         <textarea {...fieldProps("description")} placeholder={example.description} maxLength={1000}
           onChange={(event) => change("description", event.target.value)} />
@@ -224,7 +219,7 @@ export function WeddingOnboarding({
       <div className="wedding-suggested-field">
         <div className="wedding-label-line">
           <label htmlFor="displayName">Wedding title <span aria-hidden="true">*</span></label>
-          {editing && suggestion("displayName", suggestedTitle)}
+          {suggestion("displayName", suggestedTitle)}
         </div>
         <input {...fieldProps("displayName")} placeholder={example.displayName} maxLength={titleLimit}
           onChange={(event) => change("displayName", event.target.value)} required />
@@ -281,10 +276,7 @@ export function WeddingOnboarding({
     );
   }
 
-  return <OnboardingLayout eventStep={eventStep || draftEventStep} profile={profile} preview={<>
-    <h2>{title}</h2>
-    <p>{bride} &amp; {groom} <span aria-hidden="true">·</span> {preview.weddingDate ? formatWeddingDate(preview.weddingDate) : "Nov 14, 2027"} <span aria-hidden="true">·</span> {preview.primaryLocation.trim() || example.primaryLocation}</p>
-  </>}>
+  return <OnboardingLayout eventStep={eventStep || draftEventStep} profile={profile}>
     {draftEventStep ? <section className="onboarding-event-card" aria-labelledby="onboarding-event-title">
       <EventForm onboardingDate={details.weddingDate} defaultZone={details.timeZone}
         onBack={() => setDraftEventStep(false)} onCancel={() => createWorkspace(null)} onSaved={() => {}}

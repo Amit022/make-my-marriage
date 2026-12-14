@@ -398,13 +398,8 @@
 }
 .onboarding-photo-heading .material-symbols-outlined { font-size: 13px; }
 
-.onboarding-photo-copy {
-  display: grid;
-  gap: 14px;
-  max-width: 540px;
-}
-.onboarding-photo-copy > header,
-.onboarding-photo-preview {
+.onboarding-photo-copy { max-width: 540px; }
+.onboarding-photo-copy > header {
   padding: clamp(14px, 1.65vw, 25px);
   border-radius: 22px;
   background: #2c2520d9;
@@ -422,10 +417,6 @@
   font: 700 clamp(26px, 3.2vw, 43px)/1.12 var(--font-heading);
 }
 .onboarding-photo-copy header div { font-size: 14px; }
-.onboarding-photo-preview { border: 1px solid #ffffff35; background: #2c2520e0; }
-.onboarding-photo-preview h2 { margin: 0 0 5px; font: 600 clamp(15px, 1.5vw, 20px)/1.25 var(--font-heading); }
-.onboarding-photo-preview p { margin: 0; color: #e9ded4; font-size: 12px; }
-.onboarding-photo-preview p span { padding-inline: 5px; }
 
 .onboarding-panel {
   display: grid;

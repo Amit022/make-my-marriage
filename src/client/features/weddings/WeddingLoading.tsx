@@ -59,9 +59,7 @@ function SetupField({ width = "35%", height = 44 }: { width?: string; height?: n
 }
 
 export function WeddingOnboardingSkeleton({ eventStep = false }: { eventStep?: boolean }) {
-  return <OnboardingLayout eventStep={eventStep} profile={<SkeletonBlock width="82px" height={28} />} preview={
-    <div className="skeleton-stack"><SkeletonBlock width="70%" height={20} /><SkeletonBlock width="92%" /></div>
-  }>
+  return <OnboardingLayout eventStep={eventStep} profile={<SkeletonBlock width="82px" height={28} />}>
     <LoadingSkeleton label={eventStep ? "Loading first event setup" : "Preparing wedding setup"}>
       <div className="wedding-form">
         <div className="onboarding-card-heading skeleton-field">

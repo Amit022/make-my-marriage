@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../../components/Icon.js";
 
-export function OnboardingLayout({ eventStep, profile, preview, children }: {
-  eventStep: boolean; profile?: ReactNode; preview?: ReactNode; children: ReactNode;
+export function OnboardingLayout({ eventStep, profile, children }: {
+  eventStep: boolean; profile?: ReactNode; children: ReactNode;
 }) {
   return <main className="onboarding-split">
     <aside className="onboarding-photo">
@@ -17,7 +17,6 @@ export function OnboardingLayout({ eventStep, profile, preview, children }: {
           <h1>Bring your<br /> wedding to life</h1>
           <div>Set up a private space to plan your celebrations, guest list, and deadlines together.</div>
         </header>
-        {preview && <div className="onboarding-photo-preview">{preview}</div>}
       </div>
     </aside>
     <section className="onboarding-panel" aria-label="Wedding setup">
