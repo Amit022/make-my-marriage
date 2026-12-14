@@ -3,7 +3,7 @@ import { EventForm } from "../events/EventForm.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { taskLabels, taskToday, type TaskOptions, type WeddingTask } from "../../../shared/contracts/task.js";
 import { TaskDialog, TasksWorkspace } from "../tasks/TasksWorkspace.js";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { EventDialog, EventsWorkspace, type EventPage } from "../events/EventsWorkspace.js";
 import { eventTimeLabel, localEventTime } from "../events/event-time.js";
@@ -100,7 +100,8 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
 }) {
   const [partnerStatus, setPartnerStatus] = useState(wedding.partnerStatus);
   const [inviteKind, setInviteKind] = useState<"partner" | "organizer" | null>(null);
-  const { hash, search } = useLocation();
+  const { hash, pathname, search } = useLocation();
+  const main = useRef<HTMLElement>(null);
   const [sample, setSample] = useState(() => new URLSearchParams(search).get("preview") === "sample");
   const [dialog, setDialog] = useState<"event" | "task" | "guest-preview" | null>(null);
   const [eventBusy, setEventBusy] = useState(false);
@@ -109,8 +110,13 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const [taskOptions, setTaskOptions] = useState<TaskOptions>();
   const showToast = useWorkspaceToast();
   useEffect(() => {
-    if (!guestPage && !eventPage && !taskPage && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
-  }, [guestPage, eventPage, taskPage, hash]);
+    const target = hash ? document.getElementById(hash.slice(1)) : undefined;
+    if (target && main.current?.contains(target)) {
+      target.scrollIntoView({ block: "start", behavior: "instant" });
+    } else {
+      main.current?.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [pathname, hash]);
   const workspacePath = `/weddings/${encodeURIComponent(wedding.id)}`;
   const guestsPath = `${workspacePath}/guests`;
   const tasksPath = `${workspacePath}/tasks`;
@@ -268,7 +274,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
         </div>
       </header>
 
-      <main className="overview-main" id="wedding-overview">
+      <main ref={main} className="overview-main" id="wedding-overview" tabIndex={0} aria-label="Wedding workspace content">
         {taskPage ? <TasksWorkspace key={wedding.id} wedding={wedding} /> : eventPage ? <EventsWorkspace wedding={wedding} page={eventPage} admin={role === "admin"} /> : guestPage ? <GuestWorkspace weddingId={wedding.id} page={guestPage} admin={role === "admin"} /> : <>
           <header className="overview-heading overview-hero">
             <div>
@@ -375,6 +381,13 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             </Panel>
           </div>
         </>}
+        {overview && <footer className="overview-preview-footer">
+          <span>Dashboard data</span>
+          <div>
+            <button type="button" aria-pressed={sample} onClick={() => setSample(true)}>Sample dashboard</button>
+            <button type="button" aria-pressed={!sample} onClick={() => setSample(false)}>Live workspace</button>
+          </div>
+        </footer>}
       </main>
       {overview && dialog === "guest-preview" && <EventDialog title="Preview guest page"
         subtitle="This is how your wedding invitation looks to a guest." busy={false} onClose={closeDialog}>
@@ -404,13 +417,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
         showToast({ tone: "success", message: "Task added." });
       }} />}
 
-      {!guestPage && !eventPage && !taskPage && <footer className="overview-preview-footer">
-        <span>Dashboard data</span>
-        <div>
-          <button type="button" aria-pressed={sample} onClick={() => setSample(true)}>Sample dashboard</button>
-          <button type="button" aria-pressed={!sample} onClick={() => setSample(false)}>Live workspace</button>
-        </div>
-      </footer>}
+
     </div>
   );
 }

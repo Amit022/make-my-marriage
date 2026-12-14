@@ -723,7 +723,6 @@
 
 /* Dashboard layout */
 .overview-layout-modern {
-  grid-template-columns: clamp(208px, 22.4vw, 334px) minmax(0, 1fr);
   --font-heading: "Playfair Display", "Playfair", Georgia, serif;
   --overview-surface: #f4efe7;
   --overview-line: #ddd1c2;
@@ -769,8 +768,8 @@
   font-size: 11px;
 }
 
-.overview-layout-modern .overview-nav-current,
-.overview-layout-modern .overview-nav-current:hover {
+.overview-navigation .overview-nav-current,
+.overview-navigation .overview-nav-current:hover {
   background: var(--primary);
   color: white;
 }
@@ -970,5 +969,34 @@
 @media (hover: hover) {
   .overview-layout-modern :is(.overview-event-row, .overview-rsvps > li, .overview-task-rows > li):hover::before {
     background: var(--overview-rose);
+  }
+}
+
+.overview-main > .overview-preview-footer { grid-column: auto; }
+
+@media (min-width: 961px) {
+  .overview-layout:has(> main.overview-main) {
+    height: 100dvh;
+    min-height: 0;
+    grid-template-columns: clamp(208px, 22.4vw, 334px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .overview-layout > main.overview-main {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
+
+  .overview-layout:has(> main.overview-main) > .overview-sidebar {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .overview-layout > .overview-topbar {
+    position: relative;
+    z-index: 2;
   }
 }
