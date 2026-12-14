@@ -8,6 +8,7 @@ import { getMongoClient } from "../../infrastructure/mongodb/client.js";
 import { fail, privateRequests, resolvePlanner } from "../auth/session.js";
 import { isDuplicateKey } from "../auth/store.js";
 import { eventRouter } from "../events/routes.js";
+import { partnerRouter } from "./partner.js";
 import { taskRouter } from "../tasks/routes.js";
 import { guestRouter } from "../guests/routes.js";
 import { getWeddingStore, weddingSummary } from "./store.js";
@@ -19,6 +20,7 @@ const onboardingRequest = z.object({
 
 export const weddingRouter = Router();
 weddingRouter.use(privateRequests);
+weddingRouter.use(partnerRouter);
 weddingRouter.use(guestRouter);
 weddingRouter.use(eventRouter);
 weddingRouter.use(taskRouter);
@@ -90,7 +92,11 @@ function readWedding(dashboard: boolean): RequestHandler<{ weddingId: string }> 
     if (!wedding) return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
 
     const summary = weddingSummary(wedding);
-    res.json(dashboard ? { wedding: summary } : summary);
+    if (!dashboard) { res.json(summary); return; }
+    const admins = await memberships.countDocuments({ weddingId, role: "admin", status: "active" });
+    const partnerStatus = admins >= 2 ? "joined"
+      : wedding.partnerInvite && wedding.partnerInvite.expiresAt.getTime() > Date.now() ? "pending" : "available";
+    res.json({ wedding: { ...summary, partnerStatus } });
   };
 }
 

@@ -69,6 +69,7 @@ export function AuthPage({ route }: { route: FormRoute }) {
     try {
       const session = await authRequest<PlannerSession>(form.path, resetting ? { ...fields, token } : fields);
       if (signingIn || registering) {
+        if (/^#partner=[\w-]{43}$/.test(hash)) { navigate(`/join-partner${hash}`, { replace: true }); return; }
         navigate(session?.pendingOnboardingWeddingId ? "/onboarding/events"
           : session?.canCreateWedding && !session.memberships.length ? "/onboarding" : "/account", { replace: true });
         return;
@@ -140,13 +141,13 @@ export function AuthPage({ route }: { route: FormRoute }) {
         <nav className="auth-links" aria-label="Account actions">
           {signingIn ? (
             <>
-              <p>New to Make My Marriage? <Link to="/sign-up">Create an account</Link></p>
+              <p>New to Make My Marriage? <Link to={`/sign-up${hash.startsWith("#partner=") ? hash : ""}`}>Create an account</Link></p>
               <p>Joining as an organizer? Open the invite link shared with you.</p>
             </>
           ) : (
             <p>
               {registering && !complete && "Already have an account? "}
-              <Link to="/sign-in">{requestingReset || resetting ? "Back to sign in" : "Sign in"}</Link>
+              <Link to={`/sign-in${hash.startsWith("#partner=") ? hash : ""}`}>{requestingReset || resetting ? "Back to sign in" : "Sign in"}</Link>
             </p>
           )}
           {resetting && !complete && <Link to="/forgot-password">Request a new reset link</Link>}

@@ -605,3 +605,39 @@
 
 .onboarding-skeleton-field b { color: var(--primary); }
 .onboarding-skeleton-field .wedding-suggestion { opacity: 0.65; }
+
+.wedding-dialog.partner-invite-dialog {
+  width: min(calc(100% - 32px), 490px);
+  padding: 26px;
+  background: var(--white);
+  box-shadow: 0 20px 55px rgb(36 21 23 / 0.20);
+}
+.partner-invite-dialog h2 { margin: 12px 0 6px; }
+.partner-invite-dialog p { margin: 0 0 14px; color: var(--ink-muted); font-size: 13px; }
+.partner-invite-result label { margin-bottom: 10px; }
+.partner-invite-dialog .overview-profile-dialog-actions { flex-wrap: wrap; }
+.partner-join { padding-block: 60px; }
+
+.partner-invite-dialog { position: fixed; }
+.partner-invite-close { position: absolute; inset-block-start: 18px; inset-inline-end: 18px; width: 36px; }
+.partner-invite-link-row { display: flex; gap: 8px; margin-bottom: 10px; }
+.partner-invite-link-row input { flex: 1; min-width: 0; }
+.partner-invite-link-row .button { flex: 0 0 44px; padding: 0; }
+
+.partner-invite-dialog :is(.partner-invite-close, .partner-invite-link-row .button) {
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--primary);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.partner-invite-dialog :is(.partner-invite-close, .partner-invite-link-row .button):enabled:is(:hover, :focus-visible) {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--white);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .partner-invite-dialog :is(.partner-invite-close, .partner-invite-link-row .button) { transition: none; }
+}

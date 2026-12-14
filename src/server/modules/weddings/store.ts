@@ -5,6 +5,7 @@ import { getDatabase } from "../../infrastructure/mongodb/client.js";
 interface Wedding extends WeddingDetails {
   _id: ObjectId;
   createdBy: ObjectId;
+  partnerInvite?: { email: string; hash: string; expiresAt: Date };
   onboardingPending?: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -24,6 +25,7 @@ async function initializeStore() {
   const memberships = db.collection<Membership>("memberships");
   await Promise.all([
     weddings.createIndex({ createdBy: 1 }, { unique: true }),
+    weddings.createIndex({ "partnerInvite.hash": 1 }, { sparse: true, unique: true }),
     memberships.createIndex({ userId: 1, weddingId: 1 }, { unique: true }),
     memberships.createIndex({ userId: 1, status: 1, createdAt: 1 }),
   ]);

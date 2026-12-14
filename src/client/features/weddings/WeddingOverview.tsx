@@ -1,3 +1,4 @@
+import { PartnerInviteDialog } from "./PartnerInvite.js";
 import { EventForm } from "../events/EventForm.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { taskLabels, taskToday, type TaskOptions, type WeddingTask } from "../../../shared/contracts/task.js";
@@ -82,6 +83,8 @@ function Panel({ id, title, subtitle, action, actionPath, summary, footerAction,
 export function WeddingOverview({ wedding, settings, displayName, guestPage, eventPage, taskPage, role }: {
   wedding: WeddingSummary; settings: ReactNode; displayName: string; guestPage?: GuestPage; eventPage?: EventPage; taskPage?: boolean; role: WeddingMembership["role"];
 }) {
+  const [partnerStatus, setPartnerStatus] = useState(wedding.partnerStatus);
+  const [invitingPartner, setInvitingPartner] = useState(false);
   const [sample, setSample] = useState(true);
   const [dialog, setDialog] = useState<"event" | "task" | null>(null);
   const [eventBusy, setEventBusy] = useState(false);
@@ -106,6 +109,25 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
       .catch(() => { if (!controller.signal.aborted) setTaskOptions(undefined); });
     return () => controller.abort();
   }, [overview, tasksPath, eventRevision]);
+
+  useEffect(() => {
+    if (!overview || role !== "admin" || partnerStatus === "joined") return;
+    const controller = new AbortController();
+    function refreshPartner() {
+      void apiRequest<{ wedding: WeddingSummary }>(`${workspacePath}/dashboard`, undefined, controller.signal)
+        .then(({ wedding }) => {
+          if (!controller.signal.aborted && wedding.partnerStatus === "joined") {
+            setInvitingPartner(false);
+            setPartnerStatus("joined");
+          }
+        }).catch(() => { /* Keep the current status until the next refresh. */ });
+    }
+    window.addEventListener("focus", refreshPartner);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", refreshPartner);
+    };
+  }, [overview, role, partnerStatus, workspacePath]);
 
   const openEvent = () => setDialog("event");
   const openTask = () => setDialog("task");
@@ -179,6 +201,11 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
           </header>
 
           <div className="overview-quick-actions" aria-label="Planning actions">
+            {role === "admin" && partnerStatus === "joined" && <span className="overview-action-pill"><Icon name="check" /> Partner joined</span>}
+            {role === "admin" && partnerStatus !== "joined" && <button type="button" className="overview-action-pill" aria-haspopup="dialog"
+              onClick={() => setInvitingPartner(true)}><Icon name="group_add" /> {partnerStatus === "pending" ? "Manage partner invite" : "Invite partner"}</button>}
+            {invitingPartner && <PartnerInviteDialog weddingId={wedding.id} pending={partnerStatus === "pending"}
+              onPendingChange={(pending) => setPartnerStatus(pending ? "pending" : "available")} onClose={() => setInvitingPartner(false)} />}
             {actions.map(([icon, label]) => {
               if (label === "Add guest") return <Link key={label} className="overview-action-pill" to={`${guestsPath}/new`}><Icon name={icon} /> {label}</Link>;
               const onClick = label === "Add task" ? openTask : label === "Create event" ? openEvent : undefined;

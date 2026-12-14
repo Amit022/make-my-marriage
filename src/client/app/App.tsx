@@ -1,3 +1,4 @@
+import { JoinPartner } from "../features/weddings/PartnerInvite.js";
 import { WorkspaceToasts } from "../components/WorkspaceToasts.js";
 import { useLocation } from "react-router-dom";
 import { GuestRsvp } from "../features/guests/GuestRsvp.js";
@@ -21,6 +22,7 @@ export function App() {
     </WorkspaceToasts>;
   }
   if (path === "/rsvp" || ((path === "/sign-in" || path === "/sign-up") && hash.startsWith("#invite="))) return <GuestRsvp />;
+  if (path === "/join-partner") return <JoinPartner />;
   if (isAuthFormRoute(path)) return <AuthPage key={path} route={path} />;
   return <LandingPage />;
 }

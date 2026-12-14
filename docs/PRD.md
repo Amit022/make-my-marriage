@@ -29,7 +29,7 @@ Multi-event weddings require coordination across dates, tasks, vendors, payments
 
 ### Couple / wedding admins
 
-The couple creates the wedding workspace and has admin access. Couple admins can manage organizers, delete events, and delete photos. The product must treat both members of the couple equally.
+The couple creates the wedding workspace and has admin access. Couple admins can manage organizers, delete events, and delete photos. The product must treat both members of the couple equally. The first Couple Admin can create or revoke an email-bound partner invitation from Overview. The single-use link expires after seven days and grants the invited account Couple Admin access to the same wedding.
 
 ### Organizer
 

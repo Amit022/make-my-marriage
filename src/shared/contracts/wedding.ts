@@ -17,5 +17,5 @@ export const createWeddingRequest = z.object({
 }).strict();
 
 export type WeddingDetails = z.infer<typeof createWeddingRequest>;
-export type WeddingSummary = WeddingDetails & { id: string };
+export type WeddingSummary = WeddingDetails & { id: string; partnerStatus?: "joined" | "pending" | "available" };
 export type WeddingMembership = { weddingId: string; role: "admin" | "organizer" };
