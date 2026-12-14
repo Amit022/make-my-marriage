@@ -158,8 +158,20 @@ function EventTasksCard({ path, eventId }: { path: string; eventId: string }) {
   return <section className="event-detail-card">
     <header>
       <h3>Tasks</h3>
-      <button className="event-add-guest-icon event-add-task-icon" type="button" aria-label="Add task"
-        title="Add task" aria-haspopup="dialog" onClick={() => setAdding(true)}><Icon name="add" /></button>
+      <details className="event-guest-options" onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+      }} onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector("summary")?.focus();
+        }
+      }}>
+        <summary className="event-add-guest-icon event-add-task-icon" aria-label="Add task" title="Add task"><Icon name="add" /></summary>
+        <div className="event-guest-options-items">
+          <button type="button" aria-haspopup="dialog" onClick={() => setLinking(true)}><Icon name="link" /> Link existing task</button>
+          <button type="button" aria-haspopup="dialog" onClick={() => setAdding(true)}><Icon name="add" /> Add new task</button>
+        </div>
+      </details>
     </header>
     {failed ? <p>Couldn’t load tasks. <button type="button" className="event-detail-back"
       onClick={() => setRevision((value) => value + 1)}>Retry</button></p>
@@ -168,7 +180,6 @@ function EventTasksCard({ path, eventId }: { path: string; eventId: string }) {
         <p>{summary.tasks.length ? summary.tasks.slice(0, 3).map(({ title }) => title).join(", ") : "Add a task to plan this event."}</p>
       </> : <LoadingSkeleton label="Loading event tasks"><SkeletonBlock width="65%" /></LoadingSkeleton>}
     <Link to={path + eventQuery}>View tasks <Icon name="arrow_forward" /></Link>
-    <button type="button" className="event-detail-back" aria-haspopup="dialog" onClick={() => setLinking(true)}>Link existing task</button>
     {linking && <LinkTaskDialog path={path} eventId={eventId} onClose={() => setLinking(false)} onSaved={() => {
       setLinking(false);
       setRevision((value) => value + 1);
