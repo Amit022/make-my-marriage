@@ -204,7 +204,10 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const canInvitePartner = role === "admin" && partnerStatus !== "joined";
   const partnerAction = partnerStatus === "pending" ? "Manage partner invite" : "Invite partner";
   const eventBadge = (event: EventList["events"][number]) => rsvpRows?.find((row) => "id" in row && row.id === event.id);
-  const readiness = sample ? 74 : invites ? Math.round((invites - (awaiting ?? invites)) / invites * 100) : undefined;
+  const readiness = sample ? 74 : eventCount !== undefined && invites !== undefined
+    ? Math.round((1 + Number(eventCount > 0) + Number(invites > 0)) / 3 * 100)
+    : undefined;
+  const readinessLabel = "Readiness based on saved wedding details, an upcoming event, and guests assigned to upcoming events.";
   const guestActions = <>
     <Link className="button button-primary" to={sample ? guestsPath : `${guestsPath}/new`}>{sample ? "Share link" : "Add guest"}</Link>
     {sample ? <PreviewAction className="button button-secondary">Preview</PreviewAction> : <Link className="button button-secondary" to={guestsPath}>Guest list</Link>}
@@ -217,9 +220,9 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
         {overview && <section className="overview-wedding-card" aria-label="Wedding summary">
           <div><strong>{couple}</strong>{countdown && <span className="overview-tag" data-tone="rose">{countdown.replace(/ days? to go$/, "d left")}</span>}</div>
           <p>{sample ? "14–16 Nov 2027 · Udaipur" : `${formatWeddingDate(wedding.weddingDate)} · ${wedding.primaryLocation}`}</p>
-          {readiness !== undefined && <div className="overview-readiness">
-            <div><span>{sample ? "Readiness" : "RSVP reply rate"}</span><strong>{readiness}%</strong></div>
-            <progress aria-label={sample ? "Readiness" : "RSVP reply rate"} value={readiness} max={100} />
+          {readiness !== undefined && <div className="overview-readiness" title={sample ? undefined : readinessLabel}>
+            <div><span>Readiness</span><strong>{readiness}%</strong></div>
+            <progress aria-label={sample ? "Sample wedding readiness" : readinessLabel} value={readiness} max={100} />
           </div>}
         </section>}
         <nav aria-label="Wedding dashboard sections" className="overview-navigation overview-navigation-grouped">
@@ -260,9 +263,6 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             <span className="overview-admin-name">{displayName}</span>
           </div>
           {!sample && settings}
-          {overview && <Link className="button button-secondary overview-create" to={guestsPath}><Icon name="share" /> {sample ? "Share invitation" : "Guest invitations"}</Link>}
-          {overview && !sample && canInvitePartner && <button type="button" className="button button-secondary overview-create"
-            onClick={() => setInviteKind("partner")}><Icon name="share" /> {partnerAction}</button>}
           {!guestPage && !eventPage && !taskPage && <button type="button" className="button button-primary overview-create" onClick={openEvent}><Icon name="add" /> Create event</button>}
         </div>
       </header>
@@ -283,9 +283,25 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
               <div className="overview-hero-actions">
                 <Link to={guestsPath} className="button button-secondary"><Icon name="share" /> {sample ? "Share invitation" : "Guest invitations"}</Link>
                 {sample && <PreviewAction className="button overview-hero-secondary">Preview guest page <Icon name="open_in_new" /></PreviewAction>}
+                {!sample && canInvitePartner && <button type="button" className="button overview-hero-secondary"
+                  aria-haspopup="dialog" onClick={() => setInviteKind("partner")}><Icon name="group_add" /> {partnerAction}</button>}
               </div>
             </div>
           </header>
+
+          <div className="overview-quick-actions" aria-label="Planning actions">
+            {actions.map(([icon, label]) => {
+              if (label === "Invite organizer") return role === "admin"
+                ? <button key={label} type="button" className="overview-action-pill" aria-haspopup="dialog"
+                  onClick={() => setInviteKind("organizer")}><Icon name={icon} /> {label}</button> : null;
+              if (label === "Add guest") return <Link key={label} className="overview-action-pill" to={`${guestsPath}/new`}><Icon name={icon} /> {label}</Link>;
+              const onClick = label === "Add task" ? openTask : label === "Create event" ? openEvent : undefined;
+              return onClick
+                ? <button key={label} type="button" className="overview-action-pill" aria-haspopup="dialog" onClick={onClick}><Icon name={icon} /> {label}</button>
+                : <PreviewAction key={label} className="overview-action-pill" icon={icon}>{label}</PreviewAction>;
+            })}
+            <Link to={guestsPath} className="overview-action-pill overview-quick-invite"><Icon name="share" /> {sample ? "Share invitation" : "Guest invitations"}</Link>
+          </div>
 
           <div className="overview-stats">
             <OverviewStat label="Events scheduled" icon="event" value={eventCount === undefined ? "—" : `${eventCount} ${eventCount === 1 ? "event" : "events"}`}
@@ -302,21 +318,6 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             pending={inviteKind === "partner" && partnerStatus === "pending"}
             onPendingChange={inviteKind === "partner" ? () => setPartnerStatus("pending") : undefined}
             onClose={() => setInviteKind(null)} />}
-          <div className="overview-quick-actions" aria-label="Planning actions">
-            <span>Quick actions:</span>
-            {actions.map(([icon, label]) => {
-              if (label === "Invite organizer") return role === "admin"
-                ? <button key={label} type="button" className="overview-action-pill" aria-haspopup="dialog"
-                  onClick={() => setInviteKind("organizer")}><Icon name={icon} /> {label}</button> : null;
-              if (label === "Add guest") return <Link key={label} className="overview-action-pill" to={`${guestsPath}/new`}><Icon name={icon} /> {label}</Link>;
-              const onClick = label === "Add task" ? openTask : label === "Create event" ? openEvent : undefined;
-              return onClick
-                ? <button key={label} type="button" className="overview-action-pill" aria-haspopup="dialog" onClick={onClick}><Icon name={icon} /> {label}</button>
-                : <PreviewAction key={label} className="overview-action-pill" icon={icon}>{label}</PreviewAction>;
-            })}
-            <Link to={guestsPath} className="overview-action-pill overview-quick-invite"><Icon name="share" /> {sample ? "Share invitation" : "Guest invitations"}</Link>
-          </div>
-
           <div className="overview-panels">
             {sample ? <Panel id="events" title="Upcoming events" subtitle="Chronological schedule for your weekend"
               action="See all events" actionPath={eventsPath} summary="4 events scheduled across 3 days" footerAction="+ Add event" onFooterAction={openEvent}>

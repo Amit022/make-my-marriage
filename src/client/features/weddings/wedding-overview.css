@@ -833,9 +833,9 @@
 .overview-guest-actions .button { min-height: 34px; padding: 5px 12px; font-size: 12px; }
 
 .overview-hero {
-  min-height: clamp(224px, 20.5vw, 306px);
+  min-height: clamp(174px, 15.7vw, 222px);
   align-items: center;
-  padding: clamp(19px, 2.2vw, 32px);
+  padding: clamp(15px, 1.6vw, 23px) clamp(19px, 2.2vw, 32px);
   border: 1px solid var(--overview-line);
   border-radius: 22px;
   background-color: #6d1b2c;
@@ -848,7 +848,7 @@
 .overview-hero > div { width: min(72%, 720px); }
 .overview-hero h1 { font-size: clamp(24px, 2.45vw, 37px); }
 .overview-hero p { color: #f5e7eb; font-size: clamp(13px, 1.14vw, 17px); }
-.overview-hero .overview-kicker { margin-bottom: 12px; color: white; font-size: 10px; }
+.overview-hero .overview-kicker { margin-bottom: 7px; color: white; font-size: 10px; }
 .overview-hero .overview-kicker > span:first-child {
   padding: 5px 13px;
   border: 1px solid #ffffff44;
@@ -856,7 +856,7 @@
   background: #ffffff20;
 }
 .overview-hero .overview-countdown { background: white; color: var(--primary); font-family: inherit; }
-.overview-hero-actions { margin-top: 16px; }
+.overview-hero-actions { margin-top: 12px; }
 .overview-hero-actions .button { min-height: 36px; gap: 6px; padding: 6px 13px; font-size: 12px; }
 .overview-hero-actions .button-secondary { color: var(--primary); }
 .overview-hero-secondary {
@@ -867,7 +867,7 @@
 .overview-hero-secondary:is(:hover, :focus-visible) { background: #ffffff36; color: white; }
 
 .overview-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 1.4vw, 20px); }
-.overview-stat { display: grid; align-content: space-between; gap: 12px; min-height: clamp(128px, 12.4vw, 185px); padding: clamp(12px, 1.3vw, 19px); }
+.overview-stat { display: grid; align-content: start; gap: 6px; min-height: 0; padding: clamp(11px, 1.2vw, 16px); }
 .overview-stat > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
 .overview-stat .overview-tag { display: grid; place-items: center; padding: 0; flex: 0 0 36px; height: 36px; }
 .overview-stat .material-symbols-outlined { font-size: 17px; }
@@ -876,12 +876,8 @@
 
 .overview-layout-modern .overview-quick-actions {
   align-items: center;
-  padding: 16px clamp(14px, 1.6vw, 24px);
-  border: 1px solid var(--overview-line);
-  border-radius: 22px;
-  background: var(--overview-surface);
+  padding: 0;
 }
-.overview-quick-actions > span { margin-inline-end: 10px; font-size: 13px; color: var(--ink-muted); }
 .overview-layout-modern .overview-panels { gap: clamp(16px, 2vw, 28px); }
 .overview-layout-modern .overview-panel { padding: clamp(16px, 1.9vw, 28px); }
 .overview-layout-modern .overview-panel h2 { font-size: clamp(17px, 1.5vw, 22px); }
@@ -901,7 +897,6 @@
 @media (max-width: 660px) {
   .overview-hero { background-size: cover, auto 105%; }
   .overview-hero > div { width: 100%; }
-  .overview-stat { min-height: 128px; }
   .overview-stat > div { flex-wrap: wrap-reverse; }
 }
 
@@ -932,8 +927,7 @@
   .overview-layout-modern .overview-panel h3 { font-size: 16px; }
   .overview-layout-modern .overview-panel h2 { font-size: 23px; }
   .overview-layout-modern .overview-hero-actions .button,
-  .overview-layout-modern .overview-topbar .overview-create,
-  .overview-layout-modern .overview-action-pill { min-height: 42px; }
+  .overview-layout-modern .overview-topbar .overview-create { min-height: 42px; }
   .overview-layout-modern .overview-event-link { padding-block: 16px; }
   .overview-layout-modern .overview-event-row:first-child .overview-event-link { padding-top: 0; }
   .overview-layout-modern .overview-event-row:last-child .overview-event-link { padding-bottom: 0; }
