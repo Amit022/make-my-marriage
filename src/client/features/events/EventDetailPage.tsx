@@ -28,6 +28,7 @@ export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, on
   const counts = event.rsvpCounts;
   const invited = Object.values(counts).reduce((total, count) => total + count, 0);
   const guestPath = base.replace(/\/events$/, "/guests");
+  const tasksPath = base.replace(/\/events$/, "/tasks");
   const eventQuery = `?eventId=${encodeURIComponent(event.id)}`;
   return (
     <article className="event-details" aria-labelledby="event-heading">
@@ -74,8 +75,11 @@ export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, on
             <p>{counts.attending} attending · {counts.no_response} awaiting · {counts.not_attending} declined{counts.maybe ? ` · ${counts.maybe} maybe` : ""}</p>
             <Link to={guestPath + eventQuery}>Open By event <Icon name="arrow_forward" /></Link>
           </section>
+          <section className="event-detail-card">
+            <header><h3>Tasks</h3><Icon name="task_alt" /></header>
+            <Link to={tasksPath + eventQuery}>View tasks <Icon name="arrow_forward" /></Link>
+          </section>
           {([
-            ["Tasks", "task_alt"],
             ["Expenses", "account_balance_wallet"],
             ["Day-of schedule", "schedule"],
           ] as const).map(([title, icon]) => (

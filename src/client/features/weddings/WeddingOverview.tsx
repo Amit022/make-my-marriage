@@ -1,3 +1,4 @@
+import { TasksWorkspace } from "../tasks/TasksWorkspace.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { EventsWorkspace, type EventPage } from "../events/EventsWorkspace.js";
@@ -82,22 +83,23 @@ function Panel({ id, title, subtitle, action, actionPath, summary, footerAction,
   );
 }
 
-export function WeddingOverview({ wedding, settings, displayName, guestPage, eventPage, role }: {
-  wedding: WeddingSummary; settings: ReactNode; displayName: string; guestPage?: GuestPage; eventPage?: EventPage; role: WeddingMembership["role"];
+export function WeddingOverview({ wedding, settings, displayName, guestPage, eventPage, taskPage, role }: {
+  wedding: WeddingSummary; settings: ReactNode; displayName: string; guestPage?: GuestPage; eventPage?: EventPage; taskPage?: boolean; role: WeddingMembership["role"];
 }) {
   const [sample, setSample] = useState(true);
   const { hash } = useLocation();
   useEffect(() => {
-    if (!guestPage && !eventPage && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
-  }, [guestPage, eventPage, hash]);
+    if (!guestPage && !eventPage && !taskPage && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [guestPage, eventPage, taskPage, hash]);
   const workspacePath = `/weddings/${encodeURIComponent(wedding.id)}`;
   const guestsPath = `${workspacePath}/guests`;
+  const tasksPath = `${workspacePath}/tasks`;
   const eventsPath = `${workspacePath}/events`;
   const countdown = weddingCountdown(wedding.weddingDate, wedding.timeZone);
   const couple = `${wedding.brideName} & ${wedding.groomName}`;
 
   return (
-    <div className={guestPage || eventPage ? "overview-layout overview-layout-guests" : "overview-layout"}>
+    <div className={guestPage || eventPage || taskPage ? "overview-layout overview-layout-guests" : "overview-layout"}>
       <aside className="overview-sidebar">
         <div className="overview-sidebar-heading">
           <Link to="/">Make My Marriage</Link>
@@ -105,17 +107,17 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
         </div>
         <nav aria-label="Wedding dashboard sections" className="overview-navigation">
           {navigation.map(([icon, label, id], index) => {
-            const active = eventPage ? id === "events" : guestPage ? id === "guests" : index === 0;
+            const active = taskPage ? id === "tasks" : eventPage ? id === "events" : guestPage ? id === "guests" : index === 0;
             const content = <><Icon name={icon} /> {label}</>;
-            if (role === "organizer" && id !== "events" && id !== "guests") return <span key={label} className="overview-nav-soon">{content}</span>;
-            if (id === "guests" || id === "events" || index === 0) {
-              const path = id === "guests" ? guestsPath : id === "events" ? eventsPath : workspacePath;
+            if (role === "organizer" && id !== "events" && id !== "guests" && id !== "tasks") return <span key={label} className="overview-nav-soon">{content}</span>;
+            if (id === "guests" || id === "events" || id === "tasks" || index === 0) {
+              const path = id === "guests" ? guestsPath : id === "events" ? eventsPath : id === "tasks" ? tasksPath : workspacePath;
               return <Link key={label} to={path}
                 aria-current={active ? "page" : undefined} className={active ? "overview-nav-current" : undefined}>{content}</Link>;
             }
             return id
               ? <Link key={label} to={`${workspacePath}#${id}`} onClick={(event) => {
-                if (!guestPage && !eventPage && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                if (!guestPage && !eventPage && !taskPage && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
                   document.getElementById(id)?.scrollIntoView();
                 }
               }}>{content}</Link>
@@ -143,12 +145,12 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             <RoleBadge role={role} />
           </div>
           {settings}
-          {!guestPage && !eventPage && <Link className="button button-primary overview-create" to={`${eventsPath}/new`}><Icon name="add" /> Create event</Link>}
+          {!guestPage && !eventPage && !taskPage && <Link className="button button-primary overview-create" to={`${eventsPath}/new`}><Icon name="add" /> Create event</Link>}
         </div>
       </header>
 
       <main className="overview-main" id="wedding-overview">
-        {eventPage ? <EventsWorkspace wedding={wedding} page={eventPage} admin={role === "admin"} /> : guestPage ? <GuestWorkspace weddingId={wedding.id} page={guestPage} admin={role === "admin"} /> : <>
+        {taskPage ? <TasksWorkspace key={wedding.id} wedding={wedding} /> : eventPage ? <EventsWorkspace wedding={wedding} page={eventPage} admin={role === "admin"} /> : guestPage ? <GuestWorkspace weddingId={wedding.id} page={guestPage} admin={role === "admin"} /> : <>
           <header className="overview-heading">
             <div>
               <div className="overview-kicker">
@@ -162,8 +164,8 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
           </header>
 
           <div className="overview-quick-actions" aria-label="Planning actions">
-            {actions.map(([icon, label]) => label === "Add guest" || label === "Create event"
-              ? <Link key={label} className="overview-action-pill" to={`${label === "Add guest" ? guestsPath : eventsPath}/new`}><Icon name={icon} /> {label}</Link>
+            {actions.map(([icon, label]) => label === "Add guest" || label === "Create event" || label === "Add task"
+              ? <Link key={label} className="overview-action-pill" to={label === "Add task" ? `${tasksPath}?new=1` : `${label === "Add guest" ? guestsPath : eventsPath}/new`}><Icon name={icon} /> {label}</Link>
               : <PreviewAction key={label} className="overview-action-pill" icon={icon}>{label}</PreviewAction>)}
           </div>
 
@@ -202,7 +204,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
               ))}</ul> : <p>Responses will appear when guests RSVP to an event.</p>}
             </Panel>
 
-            <Panel id="tasks" title="Tasks due next" subtitle="Check off items or assign to an organizer" action="See all tasks"
+            <Panel id="tasks" title="Tasks due next" subtitle="Check off items or assign to an organizer" action="See all tasks" actionPath={tasksPath} footerPath={`${tasksPath}?new=1`}
               summary={sample ? "3 open · 1 completed" : "No tasks yet"} footerAction="+ Add task">
               {sample ? <ul className="overview-rows overview-task-rows">{tasks.map((task) => (
                 <li key={task.name}>
@@ -232,7 +234,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
         </>}
       </main>
 
-      {!guestPage && !eventPage && <footer className="overview-preview-footer">
+      {!guestPage && !eventPage && !taskPage && <footer className="overview-preview-footer">
         <span>Workspace view preview</span>
         <div>
           <button type="button" aria-pressed={sample} onClick={() => setSample(true)}>Active workspace</button>

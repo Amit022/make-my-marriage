@@ -13,7 +13,7 @@ import "./events.css";
 
 export type EventPage = { mode: "list" | "new" | "view" | "edit"; id?: string };
 
-function EventDialog({ title, subtitle, onClose, busy, className = "", children }: {
+export function EventDialog({ title, subtitle, onClose, busy, className = "", children }: {
   title: string; subtitle?: string; onClose: () => void; busy: boolean; className?: string; children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);

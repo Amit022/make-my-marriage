@@ -187,32 +187,13 @@ Admin only. Requires `{ "confirm": true }` after the confirmation dialog. Soft-d
 
 ## 5. Tasks
 
-### `GET /weddings/:weddingId/tasks`
+Couple admins and active organizers can read, create, and change tasks within their wedding.
 
-Member read. Query filters: `status`, `assigneeId`, `dueBefore`, `dueAfter`, `eventId`, `cursor`, `limit`.
-
-### `POST /weddings/:weddingId/tasks`
-
-Admin/organizer. Request:
-```json
-{
-  "title": "Confirm final seating plan",
-  "description": "",
-  "assigneeId": "...",
-  "dueAt": "2027-02-10T12:00:00Z",
-  "status": "todo",
-  "eventId": "..."
-}
-```
-Statuses: `todo`, `in_progress`, `done`. Overdue is derived, not persisted.
-
-### `PATCH /weddings/:weddingId/tasks/:taskId`
-
-Admin/organizer. Update title, notes, assignee, dueAt, status, or event association.
-
-### `DELETE /weddings/:weddingId/tasks/:taskId`
-
-Admin/organizer. Soft-delete or archive per retention policy.
+- `GET /weddings/:weddingId/tasks` returns up to 50 rows with `total`, `overdue`, `hasTasks`, and `nextCursor`. Filters are `status`, `assigneeId` (including `unassigned`), `eventId`, and `due` (`overdue`, `week`, or `none`). Pass `cursor` to load the next page.
+- `GET /weddings/:weddingId/tasks/options` returns active planner owners and events from the same wedding.
+- `POST /weddings/:weddingId/tasks` accepts `title`, `description`, nullable `assigneeId`, nullable `eventId`, nullable `dueDate` (YYYY-MM-DD), and `status` (`todo`, `in_progress`, or `done`).
+- `PATCH /weddings/:weddingId/tasks/:taskId` accepts changed task fields and `expectedRevision`. Concurrent edits return 409. Completing and reopening a task also updates its completion timestamp.
+- Due dates are calendar dates evaluated against today in the wedding time zone. Overdue is derived for incomplete tasks. Referenced owners and events must belong to the wedding.
 
 ## 6. Guests, event invitations, and RSVP
 
