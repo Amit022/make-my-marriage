@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "../../components/Icon.js";
+import { FormSelect } from "../../components/FormSelect.js";
 import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import {
   createWeddingRequest, weddingCurrencies, weddingTimeZones,
@@ -49,7 +50,7 @@ export function WeddingOnboarding({
   const { id, ...initialDetails } = initialWedding ?? {};
   const [details, setDetails] = useState<WeddingDetails>(() => ({
     brideName: "", groomName: "", displayName: "", weddingDate: "", primaryLocation: "",
-    description: "", timeZone: deviceTimeZone, currency: "", ...initialDetails,
+    description: "", timeZone: deviceTimeZone, currency: "INR", ...initialDetails,
   }));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState("");
@@ -197,20 +198,20 @@ export function WeddingOnboarding({
           <span>Time zone <span aria-hidden="true">*</span></span>
           {!id && deviceTimeZone && details.timeZone === deviceTimeZone && <small>Suggested from device</small>}
         </span>
-        <select {...fieldProps("timeZone")} onChange={(event) => change("timeZone", event.target.value)} required>
+        <FormSelect {...fieldProps("timeZone")} onChange={(event) => change("timeZone", event.target.value)} required>
           <option value="">Select a time zone</option>
           {weddingTimeZones.map((zone) => (
             <option key={zone} value={zone}>{zone === "Asia/Kolkata" ? "India Standard Time — Asia/Kolkata" : zone.replaceAll("_", " ")}</option>
           ))}
-        </select>
+        </FormSelect>
         {fieldError("timeZone")}
       </label>
       <label>
         <span>Currency <span aria-hidden="true">*</span></span>
-        <select {...fieldProps("currency")} onChange={(event) => change("currency", event.target.value)} required>
+        <FormSelect {...fieldProps("currency")} onChange={(event) => change("currency", event.target.value)} required>
           <option value="">Select a currency</option>
           {weddingCurrencies.map((code) => <option key={code} value={code}>{currencyLabel(code)}</option>)}
-        </select>
+        </FormSelect>
         {fieldError("currency")}
       </label>
       {error && <p className="wedding-field-error" role="alert">{error}</p>}

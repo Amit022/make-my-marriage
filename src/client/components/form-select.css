@@ -1,0 +1,39 @@
+.form-select {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.form-select > .form-select-control {
+  display: block;
+  appearance: none;
+  padding-inline: 14px 52px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.form-select-control:invalid {
+  color: var(--ink-muted);
+}
+
+.form-select-control option {
+  color: var(--ink);
+}
+
+.form-select::after {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 22px;
+  width: 8px;
+  height: 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  color: var(--ink-muted);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+  content: "";
+}
+
+.form-select > .form-select-control:is(:hover, :focus) {
+  border-color: var(--primary);
+}

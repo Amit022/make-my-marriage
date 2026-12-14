@@ -5,6 +5,7 @@ import {
 } from "../../../shared/contracts/guest.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { Icon } from "../../components/Icon.js";
+import { FormSelect } from "../../components/FormSelect.js";
 import { LoadingAction, LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
 import { apiRequest, AuthApiError, authErrorMessage } from "../auth/auth-api.js";
 import { previewEvents, previewGuests } from "./guest-preview.js";
@@ -573,12 +574,10 @@ function AddGuest({ guestPath, options, onSaved }: { guestPath: string; options?
           </div>
           <div className="guest-form-row">
             <label><span>Family side <span className="guest-required" aria-hidden="true">*</span></span>
-              <span className="guest-family-side-select">
-                <select name="groupName" required defaultValue="">
-                  <option value="" disabled>Select a side</option>
-                  {guestFamilySides.map((side) => <option key={side} value={side}>{side}</option>)}
-                </select>
-              </span>
+              <FormSelect name="groupName" required defaultValue="">
+                <option value="" disabled>Select a side</option>
+                {guestFamilySides.map((side) => <option key={side} value={side}>{side}</option>)}
+              </FormSelect>
             </label>
             <label><span>Household <small>Optional</small></span>
               <input name="householdName" list="guest-households" maxLength={80} placeholder="e.g. Nair Family" />
