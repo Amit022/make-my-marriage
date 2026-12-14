@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "../../components/Icon.js";
 import { LoadingAction } from "../../components/LoadingSkeleton.js";
+import { WeddingOnboardingSkeleton } from "../weddings/WeddingLoading.js";
 import { AuthLayout } from "./AuthLayout.js";
 import { authErrorMessage, authRequest } from "./auth-api.js";
 
@@ -81,71 +82,78 @@ export function AuthPage({ route }: { route: FormRoute }) {
     }
   }
 
+  const preparingWorkspace = pending && (signingIn || registering);
+
   return (
-    <AuthLayout title={form.title} workspacePreview={workspacePreview}>
-      {!complete && <p>{form.description}</p>}
-      {complete && "notice" in form && <p className="auth-notice" role="status">{form.notice}</p>}
-      {!complete && !validLink && <p className="auth-error" role="alert">This link is incomplete or invalid.</p>}
-      {!complete && validLink && (
-        <form className="auth-form" onSubmit={submit}>
-          {registering && (
-            <label>
-              Name
-              <input name="displayName" autoComplete="name" maxLength={80} required />
-            </label>
-          )}
-          {!resetting && (
-            <label>
-              Email address
-              <input name="email" type="email" autoComplete="email" placeholder="you@example.com" maxLength={254} required />
-            </label>
-          )}
-          {!requestingReset && (
-            <div className="auth-password-field">
-              <div className="auth-password-heading">
-                <label htmlFor="auth-password">{resetting ? "New password" : "Password"}</label>
-                {signingIn && <Link to="/forgot-password">Forgot password?</Link>}
+    <>
+      <div hidden={preparingWorkspace}>
+      <AuthLayout title={form.title} workspacePreview={workspacePreview}>
+        {!complete && <p>{form.description}</p>}
+        {complete && "notice" in form && <p className="auth-notice" role="status">{form.notice}</p>}
+        {!complete && !validLink && <p className="auth-error" role="alert">This link is incomplete or invalid.</p>}
+        {!complete && validLink && (
+          <form className="auth-form" onSubmit={submit}>
+            {registering && (
+              <label>
+                Name
+                <input name="displayName" autoComplete="name" maxLength={80} required />
+              </label>
+            )}
+            {!resetting && (
+              <label>
+                Email address
+                <input name="email" type="email" autoComplete="email" placeholder="you@example.com" maxLength={254} required />
+              </label>
+            )}
+            {!requestingReset && (
+              <div className="auth-password-field">
+                <div className="auth-password-heading">
+                  <label htmlFor="auth-password">{resetting ? "New password" : "Password"}</label>
+                  {signingIn && <Link to="/forgot-password">Forgot password?</Link>}
+                </div>
+                <div className="auth-password-input">
+                  <input
+                    id="auth-password"
+                    name={resetting ? "newPassword" : "password"}
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={hasNewPassword ? "new-password" : "current-password"}
+                    placeholder={resetting ? "Enter a new password" : "Enter your password"}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="auth-password-toggle"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowPassword((visible) => !visible)}
+                  >
+                    <Icon name={showPassword ? "visibility_off" : "visibility"} />
+                  </button>
+                </div>
               </div>
-              <div className="auth-password-input">
-                <input
-                  id="auth-password"
-                  name={resetting ? "newPassword" : "password"}
-                  type={showPassword ? "text" : "password"}
-                  autoComplete={hasNewPassword ? "new-password" : "current-password"}
-                  placeholder={resetting ? "Enter a new password" : "Enter your password"}
-                  required
-                />
-                <button
-                  type="button"
-                  className="auth-password-toggle"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  onClick={() => setShowPassword((visible) => !visible)}
-                >
-                  <Icon name={showPassword ? "visibility_off" : "visibility"} />
-                </button>
-              </div>
-            </div>
-          )}
-          {error && <p className="auth-error" role="alert">{error}</p>}
-          <button className="button button-primary" type="submit" disabled={pending} aria-busy={pending}>
-            <LoadingAction pending={pending}>{form.action}</LoadingAction>
-          </button>
-        </form>
-      )}
-      <nav className="auth-links" aria-label="Account actions">
-        {signingIn ? (
-          <>
-            <p>New to Make My Marriage? <Link to="/sign-up">Create an account</Link></p>
-            <p>Joining as an organizer? Open the invite link shared with you.</p>
-          </>
-        ) : (
-          <p>
-            {registering && !complete && "Already have an account? "}
-            <Link to="/sign-in">{requestingReset || resetting ? "Back to sign in" : "Sign in"}</Link>
-          </p>
+            )}
+            {error && <p className="auth-error" role="alert">{error}</p>}
+            <button className="button button-primary" type="submit" disabled={pending} aria-busy={pending}>
+              <LoadingAction pending={pending}>{form.action}</LoadingAction>
+            </button>
+          </form>
         )}
-        {resetting && !complete && <Link to="/forgot-password">Request a new reset link</Link>}
-      </nav>
-    </AuthLayout>
+        <nav className="auth-links" aria-label="Account actions">
+          {signingIn ? (
+            <>
+              <p>New to Make My Marriage? <Link to="/sign-up">Create an account</Link></p>
+              <p>Joining as an organizer? Open the invite link shared with you.</p>
+            </>
+          ) : (
+            <p>
+              {registering && !complete && "Already have an account? "}
+              <Link to="/sign-in">{requestingReset || resetting ? "Back to sign in" : "Sign in"}</Link>
+            </p>
+          )}
+          {resetting && !complete && <Link to="/forgot-password">Request a new reset link</Link>}
+        </nav>
+      </AuthLayout>
+      </div>
+      {preparingWorkspace && <WeddingOnboardingSkeleton label="Checking your account" />}
+    </>
   );
 }

@@ -545,32 +545,33 @@
 }
 
 .sign-out-dialog-content {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 24px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 28px 24px 22px;
+  text-align: center;
 }
 
 .sign-out-dialog-icon {
   display: grid;
-  flex: 0 0 42px;
-  height: 42px;
+  width: 46px;
+  height: 46px;
   place-items: center;
   border-radius: 12px;
   background: var(--primary-soft);
   color: var(--primary);
 }
 
-.sign-out-dialog h2 { margin: 0 0 5px; }
+.sign-out-dialog h2 { margin: 0; font-size: 23px; }
+.sign-out-dialog::backdrop { background: rgb(31 27 24 / 0.46); }
 .sign-out-dialog p { margin: 0; color: var(--ink-muted); font-size: 14px; }
 .sign-out-dialog > .wedding-field-error { padding: 0 24px 14px; color: var(--primary-deep); }
 
 .sign-out-dialog-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 14px 24px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 16px 24px;
   border-top: 1px solid var(--border);
   background: var(--surface-soft);
 }
@@ -597,11 +598,10 @@
   border-radius: 11px;
 }
 
-.onboarding-skeleton-card :is(.event-dialog-actions, .onboarding-skip) .skeleton-block {
-  border-radius: 999px;
+.onboarding-skeleton-card .button {
+  opacity: 0.58;
+  pointer-events: none;
 }
 
-.onboarding-skeleton-card > .onboarding-card-heading > .onboarding-skip {
-  padding: 0;
-  background: transparent;
-}
+.onboarding-skeleton-field b { color: var(--primary); }
+.onboarding-skeleton-field .wedding-suggestion { opacity: 0.65; }

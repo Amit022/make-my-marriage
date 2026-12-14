@@ -179,10 +179,8 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
       }}>
       <div className="sign-out-dialog-content">
         <span className="sign-out-dialog-icon"><Icon name="logout" /></span>
-        <div>
-          <h2 id="sign-out-title">Sign out?</h2>
-          <p id="sign-out-description">You’ll need to sign in again to access your wedding workspace.</p>
-        </div>
+        <h2 id="sign-out-title">Sign out of your workspace?</h2>
+        <p id="sign-out-description">You can sign back in anytime to pick up where you left off.</p>
       </div>
       {signOutError && <p className="wedding-field-error" role="alert">{signOutError}</p>}
       <div className="sign-out-dialog-actions">
