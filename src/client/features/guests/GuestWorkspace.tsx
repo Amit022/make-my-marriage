@@ -574,7 +574,7 @@ function AddGuest({ guestPath, options, onSaved }: { guestPath: string; options?
           </div>
           <div className="guest-form-row">
             <label><span>Family side <span className="guest-required" aria-hidden="true">*</span></span>
-              <FormSelect name="groupName" required defaultValue="">
+              <FormSelect className="guest-family-side-control" name="groupName" required defaultValue="">
                 <option value="" disabled>Select a side</option>
                 {guestFamilySides.map((side) => <option key={side} value={side}>{side}</option>)}
               </FormSelect>

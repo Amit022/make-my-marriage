@@ -654,3 +654,48 @@
 .guest-table-skeleton td .skeleton-block + .skeleton-block {
   margin-block-start: 6px;
 }
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .form-select > .form-select-control.guest-family-side-control,
+  .guest-family-side-control::picker(select) {
+    appearance: base-select;
+  }
+
+  .form-select > .guest-family-side-control::picker-icon {
+    display: none;
+  }
+
+  .guest-family-side-control::picker(select) {
+    min-inline-size: anchor-size(width);
+    margin-block: 6px;
+    padding: 5px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--white);
+    box-shadow: 0 8px 22px rgb(45 31 26 / 12%);
+    color: var(--ink);
+  }
+
+  .guest-family-side-control option[value=""]:disabled {
+    display: none;
+  }
+
+  .guest-family-side-control option {
+    min-block-size: 42px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .guest-family-side-control option:is(:hover, :focus-visible, :checked) {
+    background: var(--primary-soft);
+    color: var(--primary-deep);
+  }
+
+  .guest-family-side-control option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--primary);
+  }
+}
