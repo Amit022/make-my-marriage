@@ -782,6 +782,7 @@
 .overview-layout-modern .overview-main {
   padding: clamp(18px, 2.55vw, 38px);
   padding-block-start: clamp(12px, 1.55vw, 24px);
+  grid-auto-rows: max-content;
   gap: clamp(10px, 1.05vw, 16px);
 }
 
@@ -832,8 +833,9 @@
 .overview-guest-actions, .overview-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .overview-guest-actions .button { min-height: 34px; padding: 5px 12px; font-size: 12px; }
 
-.overview-hero {
-  min-height: clamp(163px, 14.5vw, 207px);
+.overview-layout-modern .overview-hero {
+  min-height: max-content;
+  align-content: center;
   align-items: center;
   padding-block: clamp(20px, 1.9vw, 29px);
   padding-inline: clamp(19px, 2.2vw, 32px);
@@ -848,7 +850,7 @@
 }
 .overview-hero > div { width: min(72%, 720px); }
 .overview-hero h1 { font-size: clamp(24px, 2.45vw, 37px); }
-.overview-hero p { color: #f5e7eb; font-size: clamp(13px, 1.14vw, 17px); }
+.overview-layout-modern .overview-hero p { color: #f5e7eb; font-size: clamp(13px, 1.14vw, 17px); }
 .overview-hero .overview-kicker { margin-bottom: 7px; color: white; font-size: 10px; }
 .overview-hero .overview-kicker > span:first-child {
   padding: 5px 13px;
@@ -896,7 +898,7 @@
   .overview-nav-label, .overview-nav-group > .overview-nav-soon, .overview-wedding-card { display: none; }
 }
 @media (max-width: 660px) {
-  .overview-hero { background-size: cover, auto 105%; }
+  .overview-layout-modern .overview-hero { background-size: cover, auto 105%; }
   .overview-hero > div { width: 100%; }
   .overview-stat > div { flex-wrap: wrap-reverse; }
 }
