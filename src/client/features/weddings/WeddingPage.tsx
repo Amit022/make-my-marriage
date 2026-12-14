@@ -8,7 +8,7 @@ import type { GuestPage } from "../guests/GuestWorkspace.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { RoleBadge } from "../../components/RoleBadge.js";
 import { Icon } from "../../components/Icon.js";
-import { FormSkeleton } from "../../components/LoadingSkeleton.js";
+import { FormSkeleton, LoadingAction } from "../../components/LoadingSkeleton.js";
 import { WeddingOnboarding } from "./WeddingOnboarding.js";
 import { EditProfileDialog } from "./EditProfileDialog.js";
 import { WeddingOverview } from "./WeddingOverview.js";
@@ -26,6 +26,15 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
   const [sessionFailed, setSessionFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
+  const signOutDialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = signOutDialog.current;
+    if (confirmingSignOut && dialog && !dialog.open) dialog.showModal();
+    return () => dialog?.close();
+  }, [confirmingSignOut]);
   const [editing, setEditing] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const profileMenu = useRef<HTMLDetailsElement>(null);
@@ -62,13 +71,21 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
     return () => controller.abort();
   }, [attempt, weddingId, showToast, refreshSession]);
 
+  function closeSignOut() {
+    signOutDialog.current?.close();
+    setConfirmingSignOut(false);
+    profileTrigger.current?.focus();
+  }
+
   async function signOut() {
+    if (signingOut) return;
+    setSignOutError("");
     setSigningOut(true);
     try {
       await authRequest("/logout", {});
       navigate("/", { replace: true });
     } catch (error) {
-      showToast({ tone: "error", message: authErrorMessage(error) });
+      setSignOutError(authErrorMessage(error));
       setSigningOut(false);
     }
   }
@@ -131,13 +148,35 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
           {workspaceRole === "admin" && (
             <button type="button" onClick={openEditor}><Icon name="edit" /> Edit wedding</button>
           )}
-          <button type="button" disabled={signingOut} onClick={signOut}>
-            <Icon name="logout" /> {signingOut ? "Signing out…" : "Sign out"}
+          <button type="button" aria-haspopup="dialog" onClick={() => {
+            if (profileMenu.current) profileMenu.current.open = false;
+            setSignOutError("");
+            setConfirmingSignOut(true);
+          }}>
+            <Icon name="logout" /> Sign out
           </button>
         </div>
       </details>
     );
   }
+
+  const confirmation = confirmingSignOut && (
+    <dialog ref={signOutDialog} className="wedding-dialog overview-profile-dialog" aria-labelledby="sign-out-title"
+      aria-describedby="sign-out-description" onCancel={(event) => {
+        event.preventDefault();
+        if (!signingOut) closeSignOut();
+      }}>
+      <h2 id="sign-out-title">Sign out?</h2>
+      <p id="sign-out-description">Are you sure you want to sign out?</p>
+      {signOutError && <p className="wedding-field-error" role="alert">{signOutError}</p>}
+      <div className="overview-profile-dialog-actions">
+        <button type="button" className="button button-secondary" onClick={closeSignOut} autoFocus disabled={signingOut}>Cancel</button>
+        <button type="button" className="button button-primary" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>
+          <LoadingAction pending={signingOut}>Yes, sign out</LoadingAction>
+        </button>
+      </div>
+    </dialog>
+  );
 
   if (session && weddingId) {
     const closeProfile = () => {
@@ -149,6 +188,7 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
         <WeddingDashboard key={weddingId} weddingId={weddingId} guestPage={guestPage} eventPage={eventPage} taskPage={taskPage} role={workspaceRole}
           editing={editing && workspaceRole === "admin"} onCloseEditor={closeEditor}
           profile={profileControl(false)} settings={profileControl(true)} displayName={session.user.displayName} />
+        {confirmation}
         {editingProfile && <EditProfileDialog displayName={session.user.displayName} onClose={closeProfile} onSaved={(user) => {
           setSession({ ...session, user });
           closeProfile();
@@ -168,7 +208,8 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
           {profileControl(false)}
         </div>
       </header>
-      {!session && !sessionFailed && path === "/onboarding" && <WeddingOnboardingSkeleton />}
+      {confirmation}
+      {!session && !sessionFailed && path === "/onboarding" && <WeddingOnboardingSkeleton eventStep={params.get("step") === "event"} />}
       {!session && (sessionFailed || path !== "/onboarding") && (
         <main className="wedding-status">
           {sessionFailed
@@ -180,7 +221,7 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage }:
         ? eventStepFailed ? <main className="wedding-status">
           <p>Couldn’t load your wedding details.</p>
           <Link className="button button-secondary" to={`/weddings/${eventStepId}`} replace>Go to Overview</Link>
-        </main> : <WeddingOnboardingSkeleton />
+        </main> : <WeddingOnboardingSkeleton eventStep />
         : session.canCreateWedding
           ? <WeddingOnboarding eventWedding={currentEventWedding} onFinish={currentEventWedding
             ? () => navigate(`/weddings/${currentEventWedding.id}`, { replace: true }) : undefined}

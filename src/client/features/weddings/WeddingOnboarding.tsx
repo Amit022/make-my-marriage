@@ -171,6 +171,7 @@ export function WeddingOnboarding({
 
   const form = (
     <form className="wedding-form" onSubmit={submit} noValidate aria-label={id ? "Edit wedding" : "Create your wedding workspace"}>
+      {!id && <p className="wedding-onboarding-step-label">Step 1 of 2</p>}
       <div className="wedding-form-row">
         {textField("brideName", "Bride’s name", 80)}
         {textField("groomName", "Groom’s name", 80)}
@@ -272,9 +273,9 @@ export function WeddingOnboarding({
       </div>
       {eventWedding && onFinish ? <section className="wedding-event-step" aria-labelledby="onboarding-event-title">
         <header>
-          <p className="wedding-event-step-label">Step 2 of 2 · Optional</p>
+          <p className="wedding-onboarding-step-label">Step 2 of 2 · Optional</p>
           <h2 id="onboarding-event-title">Add your first event</h2>
-          <p>Start with one ceremony, or skip for now and add events later from your dashboard.</p>
+          <p>Add a ceremony and finish setup, or skip for now and add events from your dashboard.</p>
         </header>
         <EventForm apiPath={`/weddings/${encodeURIComponent(eventWedding.id)}/events`}
           onboardingDate={eventWedding.weddingDate} defaultZone={eventWedding.timeZone} onCancel={onFinish} onSaved={onFinish} />

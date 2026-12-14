@@ -493,7 +493,7 @@
 
 .wedding-event-step > header p { color: var(--ink-muted); }
 
-.wedding-event-step > header .wedding-event-step-label {
+.wedding-onboarding .wedding-onboarding-step-label {
   color: var(--primary);
   font-size: 11px;
   font-weight: 600;
@@ -504,14 +504,20 @@
 .wedding-event-step .event-form {
   --event-line: var(--border);
   --event-surface: #f4f0e8;
-  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 24px;
   background: var(--white);
   box-shadow: 0 2px 3px rgb(31 27 24 / 0.06);
 }
 
-.wedding-event-step .event-dialog-actions { justify-content: space-between; }
+.wedding-event-step .event-form-fields {
+  overflow: visible;
+}
+
+.wedding-event-step .event-dialog-actions {
+  justify-content: space-between;
+  border-radius: 0 0 23px 23px;
+}
 .wedding-event-step .event-date-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 @media (max-width: 850px) {
@@ -534,4 +540,69 @@
   .wedding-onboarding-preview { display: contents; }
   .wedding-onboarding-preview .wedding-intro { grid-column: 1; grid-row: 1; }
   .wedding-onboarding-preview .wedding-preview { grid-column: 1; grid-row: 3; }
+}
+
+.onboarding-skeleton-intro {
+  display: grid;
+  gap: 10px;
+}
+
+.onboarding-skeleton-intro > .skeleton-block:first-child {
+  min-height: clamp(36px, 4.5vw, 52px);
+}
+
+.onboarding-skeleton .wedding-preview-top .skeleton-block {
+  background-color: rgb(255 255 255 / 0.15);
+  background-image: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.22) 50%, transparent 70%);
+}
+
+.onboarding-skeleton-preview-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.onboarding-skeleton-field {
+  gap: 8px;
+  min-width: 0;
+}
+
+.onboarding-skeleton :is(.wedding-submit, .event-dialog-actions, .onboarding-skeleton-suggestions) .skeleton-block {
+  border-radius: 999px;
+}
+
+.onboarding-skeleton-event-header {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.onboarding-skeleton-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (min-width: 851px) and (max-height: 850px) {
+  .wedding-onboarding {
+    padding-block: clamp(16px, 3vh, 28px);
+  }
+
+  .wedding-onboarding > .wedding-form {
+    gap: 10px;
+    padding: 20px clamp(20px, 3vw, 36px);
+  }
+
+  .wedding-onboarding > .wedding-form :is(input, select, textarea) {
+    min-height: 42px;
+    padding-block: 8px;
+  }
+
+  .wedding-onboarding > .wedding-form textarea {
+    min-height: 60px;
+  }
+
+  .wedding-onboarding .wedding-submit button {
+    min-height: 44px;
+  }
 }

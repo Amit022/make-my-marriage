@@ -124,7 +124,7 @@ export function EventForm({ apiPath, defaultZone, event, onboardingDate, onCance
       <footer className="event-dialog-actions">
         <button className="button button-secondary" type="button" onClick={onCancel} disabled={saving}>{onboardingDate ? "Skip for now" : "Cancel"}</button>
         <button className="button button-primary" type="submit" disabled={saving} aria-busy={saving}>
-          <LoadingAction pending={saving}>{event ? "Save changes" : "Create event"}</LoadingAction>
+          <LoadingAction pending={saving}>{event ? "Save changes" : onboardingDate ? "Create wedding workspace" : "Create event"}</LoadingAction>
         </button>
       </footer>
     </form>

@@ -50,23 +50,80 @@ export function WeddingWorkspaceSkeleton({ guests }: { guests: boolean }) {
   );
 }
 
-export function WeddingOnboardingSkeleton() {
+function SetupField({ width = "35%", height = 50 }: { width?: string; height?: number }) {
+  return <div className="skeleton-field onboarding-skeleton-field">
+    <SkeletonBlock width={width} height={13} />
+    <SkeletonBlock height={height} />
+  </div>;
+}
+
+export function WeddingOnboardingSkeleton({ eventStep = false }: { eventStep?: boolean }) {
   return (
     <main>
-      <LoadingSkeleton label="Preparing wedding setup">
-        <div className="wedding-onboarding">
-          <div className="skeleton-stack">
-            <SkeletonBlock width="79%" height={38} />
-            <SkeletonBlock width="95%" />
-            <div className="wedding-preview"><SkeletonBlock height={220} /></div>
+      <LoadingSkeleton label={eventStep ? "Loading first event setup" : "Preparing wedding setup"}>
+        <div className="wedding-onboarding onboarding-skeleton">
+          <div className="wedding-onboarding-preview">
+            <div className="wedding-intro onboarding-skeleton-intro">
+              <SkeletonBlock width="90%" />
+              <SkeletonBlock width="88%" height={16} />
+            </div>
+            <div className="wedding-preview">
+              <div className="wedding-preview-top">
+                <div className="wedding-preview-label">
+                  <SkeletonBlock width="44px" height={44} />
+                  <SkeletonBlock width="28%" height={22} />
+                </div>
+                <SkeletonBlock width="76%" height={32} />
+                <SkeletonBlock width="58%" height={18} />
+                <div className="wedding-meta">
+                  <SkeletonBlock width="28%" />
+                  <SkeletonBlock width="38%" />
+                </div>
+              </div>
+              <div className="wedding-preview-body">
+                <SkeletonBlock width="91%" height={20} />
+                <div className="onboarding-skeleton-preview-details">
+                  <SkeletonBlock height={65} />
+                  <SkeletonBlock height={65} />
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="wedding-form skeleton-stack">
-            {[0, 1, 2, 3, 4].map((field) => <div className="skeleton-field" key={field}>
-              <SkeletonBlock width="28%" height={11} />
-              <SkeletonBlock height={47} />
-            </div>)}
-            <SkeletonBlock height={48} />
-          </div>
+          {eventStep ? <div className="wedding-event-step">
+            <header className="onboarding-skeleton-event-header">
+              <SkeletonBlock width="32%" height={12} />
+              <SkeletonBlock width="70%" height={33} />
+              <SkeletonBlock width="90%" height={18} />
+            </header>
+            <div className="event-form">
+              <div className="event-form-fields">
+                <div className="skeleton-field">
+                  <SkeletonBlock width="38%" height={12} />
+                  <div className="onboarding-skeleton-suggestions">
+                    {["65px", "48px", "71px", "122px", "80px", "116px"].map((width) =>
+                      <SkeletonBlock key={width} width={width} height={30} />)}
+                  </div>
+                </div>
+                <SetupField height={42} />
+                <div className="event-form-row event-date-row">
+                  <SetupField width="42%" height={42} /><SetupField width="60%" height={42} /><SetupField width="63%" height={42} />
+                </div>
+                <SetupField width="49%" height={42} />
+              </div>
+              <div className="event-dialog-actions">
+                <SkeletonBlock width="109px" height={40} /><SkeletonBlock width="124px" height={40} />
+              </div>
+            </div>
+          </div> : <div className="wedding-form">
+            <SkeletonBlock width="90px" height={12} />
+            <div className="wedding-form-row"><SetupField width="47%" /><SetupField width="51%" /></div>
+            <SetupField width="30%" />
+            <div className="wedding-form-row"><SetupField width="47%" /><SetupField width="44%" /></div>
+            <SetupField width="26%" height={80} />
+            <SetupField width="22%" />
+            <SetupField width="20%" />
+            <div className="wedding-submit"><SkeletonBlock height={50} /></div>
+          </div>}
         </div>
       </LoadingSkeleton>
     </main>
