@@ -202,6 +202,7 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
         </div>
         <Link className="button button-primary events-create" to={`${base}/new`}><Icon name="add" /> Create event</Link>
       </header>
+      {page.mode === "list" && <Link className="event-detail-back" to={`${base}?preview=design`}>Preview events redesign <Icon name="arrow_forward" /></Link>}
       <div className="events-toolbar">
         <div className="guest-tabs" role="group" aria-label="Event list view">
           {(["upcoming", "past"] as const).map((option) => <button key={option} type="button" aria-pressed={view === option}

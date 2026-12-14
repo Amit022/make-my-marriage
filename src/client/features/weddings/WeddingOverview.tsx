@@ -3,7 +3,7 @@ import { EventForm } from "../events/EventForm.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { taskLabels, taskToday, type TaskOptions, type WeddingTask } from "../../../shared/contracts/task.js";
 import { TaskDialog, TasksWorkspace } from "../tasks/TasksWorkspace.js";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { EventDialog, EventsWorkspace, type EventPage } from "../events/EventsWorkspace.js";
 import { eventTimeLabel, localEventTime } from "../events/event-time.js";
@@ -17,6 +17,8 @@ import { Icon } from "../../components/Icon.js";
 import type { WeddingMembership, WeddingSummary } from "../../../shared/contracts/wedding.js";
 import { formatWeddingDate } from "./WeddingOnboarding.js";
 import "./wedding-overview.css";
+
+const EventsDesignPreview = lazy(() => import("../events/EventsDesignPreview.js"));
 
 const navigation = [
   ["Plan & coordinate", [
@@ -101,7 +103,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const [inviteKind, setInviteKind] = useState<"partner" | "organizer" | null>(null);
   const { hash, pathname, search } = useLocation();
   const main = useRef<HTMLElement>(null);
-  const [sample, setSample] = useState(() => new URLSearchParams(search).get("preview") === "sample");
+  const [sampleDashboard, setSample] = useState(() => new URLSearchParams(search).get("preview") === "sample");
   const [dialog, setDialog] = useState<"event" | "task" | "guest-preview" | null>(null);
   const [eventBusy, setEventBusy] = useState(false);
   const [eventRevision, setEventRevision] = useState(0);
@@ -121,6 +123,8 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const tasksPath = `${workspacePath}/tasks`;
   const eventsPath = `${workspacePath}/events`;
   const overview = !guestPage && !eventPage && !taskPage;
+  const eventDesign = eventPage?.mode === "list" && new URLSearchParams(search).get("preview") === "design";
+  const sample = eventDesign || (overview && sampleDashboard);
   const [eventList, setEventList] = useState<EventList>();
   const [eventLoadFailed, setEventLoadFailed] = useState(false);
   const [rsvpEvents, setRsvpEvents] = useState<WeddingEventDetails[]>();
@@ -220,10 +224,10 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   </>;
 
   return (
-    <div className={`overview-layout ${overview ? "overview-layout-modern" : "overview-layout-guests"}`}>
+    <div className={`overview-layout ${overview || eventDesign ? "overview-layout-modern" : "overview-layout-guests"}`}>
       <aside className="overview-sidebar">
         <div className="overview-sidebar-heading"><Link to="/">Make My Marriage</Link></div>
-        {overview && <section className="overview-wedding-card" aria-label="Wedding summary">
+        {(overview || eventDesign) && <section className="overview-wedding-card" aria-label="Wedding summary">
           <div><strong>{couple}</strong>{countdown && <span className="overview-tag" data-tone="rose">{countdown.replace(/ days? to go$/, "d left")}</span>}</div>
           <p>{sample ? "14–16 Nov 2027 · Udaipur" : `${formatWeddingDate(wedding.weddingDate)} · ${wedding.primaryLocation}`}</p>
           {readiness !== undefined && <div className="overview-readiness" title={sample ? undefined : readinessLabel}>
@@ -266,15 +270,24 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
         <div className="overview-topbar-actions">
           <div className="overview-admin-identity">
             <RoleBadge role={role} />
-            <span className="overview-admin-name">{displayName}</span>
+            <span className="overview-admin-name">{eventDesign ? "Ananya" : displayName}</span>
           </div>
           {!sample && settings}
+          {eventDesign && <>
+            <button type="button" className="button button-secondary overview-create" disabled title="Design preview"><Icon name="share" /> Share schedule</button>
+            <button type="button" className="button button-primary overview-create" disabled title="Available in Live events"><Icon name="add" /> Create event</button>
+          </>}
           {!guestPage && !eventPage && !taskPage && <button type="button" className="button button-primary overview-create" onClick={openEvent}><Icon name="add" /> Create event</button>}
         </div>
       </header>
 
       <main ref={main} className="overview-main" id="wedding-overview" tabIndex={0} aria-label="Wedding workspace content">
-        {taskPage ? <TasksWorkspace key={wedding.id} wedding={wedding} /> : eventPage ? <EventsWorkspace wedding={wedding} page={eventPage} admin={role === "admin"} /> : guestPage ? <GuestWorkspace weddingId={wedding.id} page={guestPage} admin={role === "admin"} /> : <>
+        {taskPage ? <TasksWorkspace key={wedding.id} wedding={wedding} /> : eventDesign ? <>
+          <Suspense fallback={<LoadingSkeleton label="Loading event design preview"><SkeletonBlock width="100%" height={210} /></LoadingSkeleton>}>
+            <EventsDesignPreview />
+          </Suspense>
+          <footer className="events-design-mode"><span>Design preview · Sample events</span><Link className="overview-text-action" to={eventsPath}>Live events</Link></footer>
+        </> : eventPage ? <EventsWorkspace wedding={wedding} page={eventPage} admin={role === "admin"} /> : guestPage ? <GuestWorkspace weddingId={wedding.id} page={guestPage} admin={role === "admin"} /> : <>
           <header className="overview-heading overview-hero">
             <div>
               <div className="overview-kicker">
