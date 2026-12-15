@@ -314,6 +314,9 @@ All these routes are planner-only. Budget visibility is currently specified as o
 - `DELETE /weddings/:weddingId/schedule-items/:itemId` — admin/organizer archive.
 - `POST /weddings/:weddingId/schedule-items/reorder` — admin/organizer; ordered list of IDs and expected revision.
 
+- `GET /weddings/:weddingId/events/:eventId/cues` lists internal cues for that event in time order.
+- `POST /weddings/:weddingId/events/:eventId/cues` creates a cue with title, UTC start time, and optional notes. `PATCH /weddings/:weddingId/events/:eventId/cues/:cueId` updates the same fields with `expectedRevision`. Both require Couple Admin or Organizer access.
+
 Guest-facing schedule projection is disabled until visibility is decided.
 
 ## 9. Wedding page, invitation, and YouTube Live

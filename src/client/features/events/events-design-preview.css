@@ -223,3 +223,12 @@
 .event-detail-topbar-actions .event-delete-action { border-color: #b42028; color: #b42028; }
 .event-detail-topbar-actions .event-delete-action:hover { background: #fbe9e8; }
 .event-details-modern .event-note-card header .overview-tag[data-tone="green"] { background: #e5efe9; color: #23513b; }
+
+.event-cue-dialog { width: min(100% - 24px, 560px); }
+.event-cue-dialog textarea { min-height: 92px; }
+.event-cue-timezone { display: flex; align-items: center; gap: 5px; color: var(--ink-muted); font-size: 12px; }
+.event-cue-timezone .material-symbols-outlined { color: var(--primary); font-size: 14px; }
+.event-cue-rows time { color: var(--primary); font: 500 11px var(--font-mono); }
+.event-cue-rows time small { display: block; max-width: 10ch; margin-top: 3px; }
+.event-cue-rows h3 { font-size: 13px; }
+.event-cue-rows { padding-bottom: 10px; }

@@ -4,6 +4,7 @@ import { taskLabels, taskToday, type TaskList, type TaskOptions, type WeddingTas
 import { TaskDialog } from "../tasks/TasksWorkspace.js";
 import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
+import { EventCues } from "./EventCues.js";
 import { EventDialog } from "./EventsWorkspace.js";
 import { eventPhoto } from "./event-photos.js";
 import { Link } from "react-router-dom";
@@ -26,6 +27,7 @@ export function EventDetailPage({ event, base, admin, titleSlot, actionsSlot, on
 }) {
   const [previewNotes, setPreviewNotes] = useState(false);
   const [openTasks, setOpenTasks] = useState<number>();
+  const [cueCount, setCueCount] = useState<number>();
   const [guestSearch, setGuestSearch] = useState("");
   const [addingGuest, setAddingGuest] = useState<"existing" | "new" | null>(null);
   const showToast = useWorkspaceToast();
@@ -107,7 +109,7 @@ export function EventDetailPage({ event, base, admin, titleSlot, actionsSlot, on
         </section>
         <EventStat label="Event tasks" icon="task_alt" value={openTasks === undefined ? "—" : `${openTasks} open`} detail="Checklist linked to this event" tone="red" />
         <EventStat label="Event budget" icon="account_balance_wallet" value="—" detail="Budget tracking coming later" tone="neutral" />
-        <EventStat label="Run of show" icon="schedule" value="—" detail="Day-of schedule coming later" tone="rose" />
+        <EventStat label="Run of show" icon="schedule" value={cueCount === undefined ? "—" : `${cueCount} ${cueCount === 1 ? "cue" : "cues"}`} detail={`Key cues for ${event.location.name}`} tone="rose" />
       </div>
 
       <div className="event-detail-notes">
@@ -125,12 +127,7 @@ export function EventDetailPage({ event, base, admin, titleSlot, actionsSlot, on
       </div>
 
       <div className="event-detail-notes event-details-planning">
-        <section className="event-detail-card">
-          <header><h2>Run of show</h2></header>
-          <p>Key cues for {event.location.name}</p>
-          <p className="event-details-empty">Day-of schedule coming later.</p>
-          <footer className="event-details-card-footer">All times in {zone ?? event.timeZone}</footer>
-        </section>
+        <EventCues event={event} path={`${base}/${event.id}/cues`} zone={zone ?? event.timeZone} onCount={setCueCount} />
         <EventTasksCard path={tasksPath} eventId={event.id} eventName={event.name} timeZone={event.timeZone} onCount={setOpenTasks} />
       </div>
       {previewNotes && <EventDialog title={event.name} subtitle="Guest-facing event details" busy={false} onClose={() => setPreviewNotes(false)}>
