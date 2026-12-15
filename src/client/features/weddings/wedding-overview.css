@@ -738,7 +738,7 @@
 .overview-navigation-grouped { gap: 13px; }
 .overview-navigation-grouped > .overview-nav-group {
   display: grid;
-  gap: 4px;
+  gap: 2px;
   padding: 0;
   align-items: stretch;
 }
@@ -765,6 +765,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--overview-muted);
+  color: var(--ink-muted);
   font-size: 11px;
 }
 
@@ -915,7 +916,7 @@
   color: var(--overview-line);
 }
 .overview-nav-group small:is([data-section="guests"], [data-section="Wedding Page"]) { background: #e5efe9; color: #23513b; }
-.overview-nav-group small:is([data-section="tasks"], [data-section="Organizers"]) { background: var(--overview-rose); color: var(--primary-deep); }
+.overview-nav-group small:is([data-section="tasks"], [data-section="organizers"]) { background: var(--overview-rose); color: var(--primary-deep); }
 .overview-layout-modern .overview-guest-actions { width: 100%; }
 .overview-layout-modern .overview-guest-actions > :first-child { flex: 1; }
 .overview-hero-secondary:disabled { opacity: 1; color: white; }
@@ -1003,7 +1004,6 @@
   }
 
   .overview-sidebar .overview-navigation-grouped { gap: 9px; }
-  .overview-sidebar .overview-nav-group { gap: 2px; }
   .overview-sidebar .overview-nav-group > :is(a, .overview-nav-soon) {
     min-height: 32px;
     padding-block: 4px;
