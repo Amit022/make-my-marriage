@@ -23,7 +23,7 @@ function getInvites() {
   return store ??= initialize().catch((error: unknown) => { store = undefined; throw error; });
 }
 
-const emailInput = z.object({ email: z.string().trim().toLowerCase().max(254).pipe(z.email()) }).strict();
+const emailInput = z.object({ email: z.string().trim().toLowerCase().max(254).pipe(z.email()), replace: z.boolean().default(false) }).strict();
 const tokenInput = z.object({ token: z.string().regex(/^[\w-]{43}$/) }).strict();
 export const organizerRouter = Router();
 
@@ -44,25 +44,33 @@ async function coupleAdmin(req: Request<Params>, res: Response) {
 organizerRouter.post("/:weddingId/organizer-invite", async (req, res) => {
   const context = await coupleAdmin(req, res);
   if (!context) return;
-  const { weddingId, user, memberships } = context;
+  const { weddingId, memberships } = context;
   const input = emailInput.safeParse(req.body);
-  if (!input.success || input.data.email === user.emailNormalized) {
+  if (!input.success) {
     return fail(res, 400, "VALIDATION_ERROR", "Enter the organizer’s email address.");
   }
   const { users } = await getAuthStore();
   const recipient = await users.findOne({ emailNormalized: input.data.email }, { projection: { _id: 1 } });
   if (recipient && await memberships.findOne({ weddingId, userId: recipient._id, status: "active" })) {
-    return fail(res, 409, "CONFLICT", "This person already has access to the wedding.");
+    return fail(res, 409, "CONFLICT", "This person has already joined the wedding and has access.");
   }
   const token = createToken();
   const invites = await getInvites();
+  const now = new Date();
+  const recipientScope = { weddingId, email: input.data.email };
   try {
-    await invites.updateOne({ weddingId, email: input.data.email }, {
-      $set: { hash: hashToken(token), expiresAt: new Date(Date.now() + 7 * 86_400_000) },
-    }, { upsert: true });
+    const replacement = input.data.replace;
+    const saved = await invites.updateOne({
+      ...recipientScope, expiresAt: replacement ? { $gt: now } : { $lte: now },
+    }, {
+      $set: { hash: hashToken(token), expiresAt: new Date(now.getTime() + 7 * 86_400_000) },
+    }, { upsert: !replacement });
+    if (replacement && !saved.matchedCount) {
+      return fail(res, 409, "CONFLICT", "This invitation is no longer pending. Close this dialog and create a new invitation if needed.");
+    }
   } catch (error) {
     if (!isDuplicateKey(error)) throw error;
-    return fail(res, 409, "CONFLICT", "An invitation was just created. Try again to replace it.");
+    return fail(res, 409, "CONFLICT", "This organizer already has a pending invitation. Use Replace link in Pending invitations to create a new one.");
   }
   res.status(201).json({ token });
 });

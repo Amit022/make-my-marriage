@@ -45,7 +45,8 @@
 .organizer-link-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
 .organizer-link-row .button { border-radius: 10px; padding: 7px 10px; }
 .organizer-link-row input { font: 11px var(--font-mono); }
-.organizer-copy-status { display: flex; align-items: center; gap: 3px; font-size: 12px; color: #295540; }
+.organizer-copy-status { min-height: 18px; display: flex; align-items: center; gap: 3px; font-size: 12px; color: #295540; }
+.organizer-dialog-body .wedding-field-error { color: #a82028; }
 .organizer-copy-status .material-symbols-outlined { font-size: 14px; }
 .organizer-confirmation .event-dialog-header { border-bottom: 0; padding-bottom: 7px; }
 .organizer-confirmation .event-dialog-header h2 { display: flex; align-items: center; gap: 8px; font-size: 19px; }

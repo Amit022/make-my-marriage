@@ -133,7 +133,7 @@ Couple Admin only. Returns active team members and unexpired pending organizer i
 
 ### `POST /weddings/:weddingId/organizer-invite`
 
-Couple Admin only. Creates or replaces an email-bound seven-day organizer invitation. Request `{ "email": "organizer@example.com" }`. Returns the one-time token for manual sharing. Active team members cannot be invited again.
+Couple Admin only. Creates an email-bound seven-day organizer invitation and returns the one-time token for manual sharing. Request `{ "email": "organizer@example.com" }`. A pending invitation returns a conflict unless the request explicitly includes `"replace": true`. Active team members cannot be invited again.
 
 ### `POST /weddings/organizer-invite/accept`
 

@@ -32,7 +32,7 @@ export function PlannerInviteDialog({ weddingId, kind, pending = false, initialE
     setBusy(true);
     setError("");
     try {
-      const { token } = await apiRequest<{ token: string }>(path, { email });
+      const { token } = await apiRequest<{ token: string }>(path, { email, ...(!partner && pending && { replace: true }) });
       onPendingChange?.(true);
       setRecipient(String(email).trim().toLowerCase());
       setUrl(new URL(`/join-${kind}#${kind}=${token}`, location.origin).href);
@@ -57,12 +57,12 @@ export function PlannerInviteDialog({ weddingId, kind, pending = false, initialE
           catch { setError("Select and copy the link from the field."); }
         }}><Icon name="content_copy" /></button>
       </div>
-      {copied && <p className="organizer-copy-status" role="status"><Icon name="check" /> Link copied.</p>}
+      <p className="organizer-copy-status" role="status">{copied && <><Icon name="check" /> Link copied.</>}</p>
       <p className="organizer-link-note">{preview ? "Sample link for design preview." : "Valid for 7 days and can be used once by the invited email."}</p>
       {error && <p className="wedding-field-error" role="alert">{error}</p>}
     </div> : <form className="organizer-dialog-body" onSubmit={generate}>
       <label>Organizer’s email <span aria-hidden="true">*</span><input name="email" type="email" required autoFocus maxLength={254}
-        defaultValue={initialEmail} placeholder="organizer@example.com" /></label>
+        defaultValue={initialEmail} readOnly={pending} placeholder="organizer@example.com" /></label>
       <p className="organizer-invite-note"><Icon name="info" /> {pending
         ? "The previous link will stop working. The new link is valid for 7 days and can be used once by the invited email."
         : "This private link is valid for 7 days and can be used once by the invited email."}</p>
