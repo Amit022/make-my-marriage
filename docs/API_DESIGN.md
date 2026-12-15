@@ -129,18 +129,15 @@ Wedding admin only. Accepts the same wedding-detail fields as creation and retur
 
 ### `GET /weddings/:weddingId/members`
 
-Admin only. Returns organizers/admins without secret tokens.
+Couple Admin only. Returns active team members and unexpired pending organizer invitations. The roster contains no secret tokens or token hashes.
 
-### `POST /weddings/:weddingId/organizer-invites`
+### `POST /weddings/:weddingId/organizer-invite`
 
-Admin only. Creates email-bound organizer invite and returns one-time share URL; no message is sent by WhatsApp API.
+Couple Admin only. Creates or replaces an email-bound seven-day organizer invitation. Request `{ "email": "organizer@example.com" }`. Returns the one-time token for manual sharing. Active team members cannot be invited again.
 
-Request `{ "email": "organizer@example.com" }`  
-Response `201` `{ "inviteId": "...", "inviteUrl": "https://.../accept-invite/<token>", "expiresAt": "..." }`.
+### `POST /weddings/organizer-invite/accept`
 
-### `POST /organizer-invites/accept`
-
-Authenticated, verified email must match invite. Request `{ "token": "..." }`. Creates organizer membership and consumes invite. Response `{ "weddingId": "...", "role": "organizer" }`.
+The signed-in email must match the invitation. Request `{ "token": "..." }`. Activates organizer membership and consumes the invitation. Response `{ "weddingId": "..." }`.
 
 ### `DELETE /weddings/:weddingId/organizer-invites/:inviteId`
 

@@ -13,10 +13,11 @@ export function App() {
   const eventPath = /^\/weddings\/([^/]+)\/events(?:\/(new|[a-f\d]{24})(?:\/(edit))?)?$/i.exec(path);
   const taskPath = /^\/weddings\/([^/]+)\/tasks$/.exec(path);
   const budgetPath = /^\/weddings\/([^/]+)\/budget$/.exec(path);
+  const organizersPath = /^\/weddings\/([^/]+)\/organizers$/.exec(path);
   const onboardingPath = /^\/onboarding(?:\/(events|details))?$/.exec(path);
-  if (path === "/account" || onboardingPath || weddingPath || eventPath || taskPath || budgetPath) {
+  if (path === "/account" || onboardingPath || weddingPath || eventPath || taskPath || budgetPath || organizersPath) {
     return <WorkspaceToasts>
-      <WeddingPage path={path} weddingId={weddingPath?.[1] ?? eventPath?.[1] ?? taskPath?.[1] ?? budgetPath?.[1]} budgetPage={Boolean(budgetPath)} taskPage={Boolean(taskPath)}
+      <WeddingPage path={path} weddingId={weddingPath?.[1] ?? eventPath?.[1] ?? taskPath?.[1] ?? budgetPath?.[1] ?? organizersPath?.[1]} organizersPage={Boolean(organizersPath)} budgetPage={Boolean(budgetPath)} taskPage={Boolean(taskPath)}
         eventPage={eventPath ? { mode: eventPath[2] === "new" ? "new" : eventPath[3] ? "edit" : eventPath[2] ? "view" : "list",
           id: eventPath[2] === "new" ? undefined : eventPath[2] } : undefined}
         guestPage={weddingPath?.[2] ? (weddingPath[3] ? "new" : "list") : undefined} />

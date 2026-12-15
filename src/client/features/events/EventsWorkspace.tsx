@@ -15,8 +15,8 @@ import "./events-design-preview.css";
 
 export type EventPage = { mode: "list" | "new" | "view" | "edit"; id?: string };
 
-export function EventDialog({ title, subtitle, onClose, busy, className = "", children }: {
-  title: string; subtitle?: string; onClose: () => void; busy: boolean; className?: string; children: ReactNode;
+export function EventDialog({ title, subtitle, icon, onClose, busy, className = "", children }: {
+  title: string; subtitle?: string; icon?: string; onClose: () => void; busy: boolean; className?: string; children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -29,7 +29,7 @@ export function EventDialog({ title, subtitle, onClose, busy, className = "", ch
       onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
       <header className="event-dialog-header">
         <div>
-          <h2 id="event-dialog-title">{title}</h2>
+          <h2 id="event-dialog-title">{icon && <span className="event-dialog-heading-icon"><Icon name={icon} /></span>}{title}</h2>
           {subtitle && <p>{subtitle}</p>}
         </div>
         <button type="button" className="event-dialog-close" aria-label="Close" disabled={busy} onClick={onClose}>

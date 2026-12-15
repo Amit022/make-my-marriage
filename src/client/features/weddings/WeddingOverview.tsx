@@ -19,6 +19,7 @@ import type { WeddingMembership, WeddingSummary } from "../../../shared/contract
 import { formatWeddingDate } from "./WeddingOnboarding.js";
 import "./wedding-overview.css";
 
+const OrganizersWorkspace = lazy(() => import("./OrganizersWorkspace.js"));
 const BudgetWorkspace = lazy(() => import("../budget/BudgetWorkspace.js"));
 const EventsDesignPreview = lazy(() => import("../events/EventsDesignPreview.js"));
 
@@ -38,7 +39,7 @@ const navigation = [
   ]],
   ["Finances & team", [
     ["account_balance_wallet", "Budget & Vendors", "budget"],
-    ["group_add", "Organizers", ""],
+    ["group_add", "Organizers", "organizers"],
   ]],
 ] as const;
 
@@ -98,8 +99,8 @@ function Panel({ id, title, subtitle, action, actionPath, summary, footerAction,
   );
 }
 
-export function WeddingOverview({ wedding, settings, displayName, guestPage, eventPage, taskPage, budgetPage, role }: {
-  wedding: WeddingSummary; settings: ReactNode; displayName: string; guestPage?: GuestPage; eventPage?: EventPage; taskPage?: boolean; budgetPage?: boolean; role: WeddingMembership["role"];
+export function WeddingOverview({ wedding, settings, displayName, guestPage, eventPage, taskPage, budgetPage, organizersPage, role }: {
+  wedding: WeddingSummary; settings: ReactNode; displayName: string; guestPage?: GuestPage; eventPage?: EventPage; taskPage?: boolean; budgetPage?: boolean; organizersPage?: boolean; role: WeddingMembership["role"];
 }) {
   const [partnerStatus, setPartnerStatus] = useState(wedding.partnerStatus);
   const [inviteKind, setInviteKind] = useState<"partner" | "organizer" | null>(null);
@@ -127,10 +128,10 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const guestsPath = `${workspacePath}/guests`;
   const tasksPath = `${workspacePath}/tasks`;
   const eventsPath = `${workspacePath}/events`;
-  const overview = !guestPage && !eventPage && !taskPage && !budgetPage;
+  const overview = !guestPage && !eventPage && !taskPage && !budgetPage && !organizersPage;
   const eventDetailLayout = eventPage?.mode === "view" || (eventPage?.mode === "edit" && state?.fromEventDetails === true);
   const eventListPage = Boolean(eventPage && !eventDetailLayout);
-  const modern = overview || eventListPage || eventDetailLayout || taskPage || guestPage || budgetPage;
+  const modern = overview || eventListPage || eventDetailLayout || taskPage || guestPage || budgetPage || organizersPage;
   const eventDesign = eventPage?.mode === "list" && new URLSearchParams(search).get("preview") === "design";
   const sample = eventDesign || (overview && sampleDashboard);
   const [eventList, setEventList] = useState<EventList>();
@@ -141,7 +142,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const [taskCount, setTaskCount] = useState<number>();
   const [overdueCount, setOverdueCount] = useState<number>();
   useEffect(() => {
-    if (!overview && !taskPage && !guestPage && !budgetPage) return;
+    if (!overview && !taskPage && !guestPage && !budgetPage && !organizersPage) return;
     const controller = new AbortController();
     setEventLoadFailed(false);
     setRsvpFailed(false);
@@ -164,7 +165,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
         }
       });
     return () => controller.abort();
-  }, [overview, taskPage, guestPage, budgetPage, eventsPath, eventRevision]);
+  }, [overview, taskPage, guestPage, budgetPage, organizersPage, eventsPath, eventRevision]);
   useEffect(() => {
     if (!overview) return;
     const controller = new AbortController();
@@ -228,12 +229,14 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
     : undefined;
   const readinessLabel = "Readiness based on saved wedding details, an upcoming event, and guests assigned to upcoming events.";
   const guestActions = <>
+    {organizersPage ? <button className="button button-primary" type="button" onClick={() => setDialog("guest-preview")}>Preview page</button> : <>
     <Link className="button button-primary" to={sample ? guestsPath : `${guestsPath}/new`}>{sample ? "Share link" : "Add guest"}</Link>
     {sample ? <PreviewAction className="button button-secondary">Preview</PreviewAction> : <Link className="button button-secondary" to={guestsPath}>Guest list</Link>}
+    </>}
   </>;
 
   return (
-    <div className={`overview-layout ${modern ? "overview-layout-modern" : "overview-layout-guests"}${taskPage ? " overview-layout-tasks" : ""}`}>
+    <div className={`overview-layout ${modern ? "overview-layout-modern" : "overview-layout-guests"}${taskPage ? " overview-layout-tasks" : ""}${organizersPage ? " overview-layout-organizers" : ""}`}>
       <aside className="overview-sidebar">
         <div className="overview-sidebar-heading"><Link to="/">Make My Marriage</Link></div>
         {modern && <section className="overview-wedding-card" aria-label="Wedding summary">
@@ -249,13 +252,13 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             <span className="overview-nav-label">{group}</span>
             {items.map(([icon, label, id]) => {
               if ((id === "budget" || label === "Organizers") && role !== "admin") return null;
-              const active = budgetPage ? id === "budget" : taskPage ? id === "tasks" : eventPage ? id === "events" : guestPage ? id === "guests" : id === "wedding-overview";
+              const active = organizersPage ? id === "organizers" : budgetPage ? id === "budget" : taskPage ? id === "tasks" : eventPage ? id === "events" : guestPage ? id === "guests" : id === "wedding-overview";
               const badge = sample ? sampleNavBadges[label] : id === "events" ? eventCount : id === "tasks" && taskCount !== undefined ? `${taskCount} open`
                 : id === "guests" && guestSummary ? `${guestSummary.confirmed}/${guestSummary.invited}`
                 : id === "guests" && invites ? `${attending}/${invites}` : label === "Organizers" ? "Admin" : undefined;
               const content = <><Icon name={icon} /> {label}{badge !== undefined && <small data-section={id || label}>{badge}</small>}</>;
               const href = id === "guests" ? guestsPath : id === "events" ? eventsPath : id === "tasks" ? tasksPath
-                : id === "budget" ? budgetPath : role === "admin" && id === "wedding-overview" ? workspacePath : undefined;
+                : id === "budget" ? budgetPath : id === "organizers" ? `${workspacePath}/organizers` : role === "admin" && id === "wedding-overview" ? workspacePath : undefined;
               return href ? <Link key={label} to={href} aria-current={active ? "page" : undefined}
                 className={active ? "overview-nav-current" : undefined}>{content}</Link>
                 : <span key={label} className="overview-nav-soon">{content}</span>;
@@ -297,7 +300,9 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
       </header>
 
       <main ref={main} className="overview-main" id="wedding-overview" tabIndex={0} aria-label="Wedding workspace content">
-        {budgetPage ? <Suspense fallback={<LoadingSkeleton label="Loading budget and vendors"><SkeletonBlock width="100%" height={230} /></LoadingSkeleton>}>
+        {organizersPage ? <Suspense fallback={<LoadingSkeleton label="Loading wedding team"><SkeletonBlock width="100%" height={180} /></LoadingSkeleton>}>
+          <OrganizersWorkspace key={wedding.id} weddingId={wedding.id} timeZone={wedding.timeZone} />
+        </Suspense> : budgetPage ? <Suspense fallback={<LoadingSkeleton label="Loading budget and vendors"><SkeletonBlock width="100%" height={230} /></LoadingSkeleton>}>
           <BudgetWorkspace key={wedding.id} wedding={wedding} />
         </Suspense> : taskPage ? <TasksWorkspace key={wedding.id} wedding={wedding} onOpenCount={setTaskCount} /> : eventDesign ? <>
           <Suspense fallback={<LoadingSkeleton label="Loading event design preview"><SkeletonBlock width="100%" height={210} /></LoadingSkeleton>}>
@@ -418,7 +423,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
           </div>
         </footer>}
       </main>
-      {(overview || guestPage) && dialog === "guest-preview" && <EventDialog title="Preview guest page"
+      {(overview || guestPage || organizersPage) && dialog === "guest-preview" && <EventDialog title="Preview guest page"
         subtitle="This is how your wedding invitation looks to a guest." busy={false} onClose={closeDialog}>
         <div className="overview-invitation-preview">
           <WeddingInvitationCard invitation={wedding} guestName="Guest">
