@@ -290,8 +290,6 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             <Link className="button button-secondary overview-create" to={`${eventsPath}?schedule=share`}><Icon name="share" /> Share schedule</Link>
             <Link className="button button-primary overview-create" to={`${eventsPath}/new`}><Icon name="add" /> Create event</Link>
           </>}
-          {guestPage && <Link className="button button-primary overview-create" to={`${guestsPath}/new${search}`}><Icon name="add" /> Add guest</Link>}
-          {taskPage && <Link className="button button-primary overview-create" to={`${tasksPath}?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(search)), new: "1" })}`}><Icon name="add" /> Add task</Link>}
           {overview && <button type="button" className="button button-primary overview-create" onClick={openEvent}><Icon name="add" /> Create event</button>}
         </div>
       </header>
