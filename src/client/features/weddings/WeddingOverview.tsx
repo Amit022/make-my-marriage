@@ -234,7 +234,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
     : undefined;
   const readinessLabel = "Readiness based on saved wedding details, an upcoming event, and guests assigned to upcoming events.";
   const guestActions = <>
-    {organizersPage ? <button className="button button-primary" type="button" onClick={() => setDialog("guest-preview")}>Preview page</button> : <>
+    {organizersPage || comingSoonPage === "wedding-page" ? <button className="button button-primary" type="button" onClick={() => setDialog("guest-preview")}>Preview page</button> : <>
     <Link className="button button-primary" to={sample ? guestsPath : `${guestsPath}/new`}>{sample ? "Share link" : "Add guest"}</Link>
     {sample ? <PreviewAction className="button button-secondary">Preview</PreviewAction> : <Link className="button button-secondary" to={guestsPath}>Guest list</Link>}
     </>}
