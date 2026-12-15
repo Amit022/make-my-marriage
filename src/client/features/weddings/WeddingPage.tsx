@@ -1,6 +1,7 @@
+import type { WorkspaceView } from "./WorkspaceSkeletons.js";
 import type { ComingSoonPage } from "./ComingSoon.js";
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { PlannerSession } from "../../../shared/contracts/auth.js";
 import type { WeddingMembership, WeddingSummary } from "../../../shared/contracts/wedding.js";
 import { apiRequest, AuthApiError, authErrorMessage, authRequest } from "../auth/auth-api.js";
@@ -13,12 +14,18 @@ import { FormSkeleton, LoadingAction } from "../../components/LoadingSkeleton.js
 import { WeddingOnboarding } from "./WeddingOnboarding.js";
 import { EditProfileDialog } from "./EditProfileDialog.js";
 import { WeddingOverview } from "./WeddingOverview.js";
-import { WeddingOnboardingSkeleton, WeddingWorkspaceSkeleton } from "./WeddingLoading.js";
+import { WeddingOnboardingSkeleton, WeddingWorkspaceSkeleton, weddingLoadingView } from "./WeddingLoading.js";
 import "./weddings.css";
 
 export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage, budgetPage, organizersPage, schedulePage, comingSoonPage }: { path: string; weddingId?: string; guestPage?: GuestPage; taskPage?: boolean; budgetPage?: boolean; organizersPage?: boolean; schedulePage?: boolean; comingSoonPage?: ComingSoonPage; eventPage?: EventPage }) {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [params] = useSearchParams();
+  const loadingView = weddingLoadingView(
+    { guestPage, eventPage, taskPage, budgetPage, organizersPage, schedulePage, comingSoonPage },
+    params.has("vendor"),
+    state?.fromEventDetails === true,
+  );
   const showToast = useWorkspaceToast();
   const signIn = useEffectEvent(() => navigate("/sign-in", { replace: true }));
   const [eventWedding, setEventWedding] = useState<WeddingSummary>();
@@ -123,7 +130,7 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage, b
     return <Navigate to={`/weddings/${firstMembership.weddingId}${firstMembership.role === "organizer" ? "/events" : ""}`} replace />;
   }
   if (session?.canCreateWedding && path === "/account") return <Navigate to="/onboarding" replace />;
-  if (!session && !sessionFailed && weddingId) return <WeddingWorkspaceSkeleton guests={Boolean(guestPage)} />;
+  if (!session && !sessionFailed && weddingId) return <WeddingWorkspaceSkeleton view={loadingView} />;
 
   function profileControl(settings: boolean) {
     if (!session) return null;
@@ -200,7 +207,7 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage, b
     };
     return (
       <>
-        <WeddingDashboard key={weddingId} weddingId={weddingId} guestPage={guestPage} eventPage={eventPage} taskPage={taskPage} budgetPage={budgetPage} organizersPage={organizersPage} schedulePage={schedulePage} comingSoonPage={comingSoonPage} role={workspaceRole}
+        <WeddingDashboard key={weddingId} weddingId={weddingId} loadingView={loadingView} guestPage={guestPage} eventPage={eventPage} taskPage={taskPage} budgetPage={budgetPage} organizersPage={organizersPage} schedulePage={schedulePage} comingSoonPage={comingSoonPage} role={workspaceRole}
           editing={editing && workspaceRole === "admin"} onCloseEditor={closeEditor}
           profile={profileControl(false)} settings={profileControl(true)} displayName={session.user.displayName} />
         {confirmation}
@@ -271,8 +278,9 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage, b
   );
 }
 
-function WeddingDashboard({ weddingId, editing, onCloseEditor, profile, settings, displayName, guestPage, eventPage, taskPage, budgetPage, organizersPage, schedulePage, comingSoonPage, role }: {
+function WeddingDashboard({ weddingId, loadingView, editing, onCloseEditor, profile, settings, displayName, guestPage, eventPage, taskPage, budgetPage, organizersPage, schedulePage, comingSoonPage, role }: {
   weddingId: string;
+  loadingView: WorkspaceView;
   guestPage?: GuestPage;
   taskPage?: boolean; budgetPage?: boolean; organizersPage?: boolean; schedulePage?: boolean; comingSoonPage?: ComingSoonPage; eventPage?: EventPage;
   role?: WeddingMembership["role"];
@@ -317,7 +325,7 @@ function WeddingDashboard({ weddingId, editing, onCloseEditor, profile, settings
   }, [attempt, weddingId, role, showToast, retry]);
 
   if (!wedding) {
-    if (!error) return <WeddingWorkspaceSkeleton guests={Boolean(guestPage)} />;
+    if (!error) return <WeddingWorkspaceSkeleton view={loadingView} />;
     return (
       <main className="wedding-status">
         {accessDenied && <p>Wedding workspace unavailable.</p>}

@@ -1,10 +1,11 @@
+import { TaskTableSkeleton } from "../weddings/WorkspaceSkeletons.js";
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { taskInput, taskLabels, taskStatus, taskToday, type TaskInput, type TaskList, type TaskOptions, type TaskSummary, type WeddingTask } from "../../../shared/contracts/task.js";
 import type { WeddingSummary } from "../../../shared/contracts/wedding.js";
 import { FormSelect } from "../../components/FormSelect.js";
 import { Icon } from "../../components/Icon.js";
-import { LoadingAction, LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
+import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { EventDialog } from "../events/EventsWorkspace.js";
@@ -143,9 +144,7 @@ export function TasksWorkspace({ wedding, onOpenCount }: { wedding: WeddingSumma
       </div>
     </div>
     {failed === key ? <div className="task-empty"><h2>Couldn’t load tasks</h2><button className="button button-secondary" onClick={() => setAttempt((n) => n + 1)}>Retry</button></div>
-      : !result ? <LoadingSkeleton className="task-table-wrap" label="Loading tasks"><div className="tasks-skeleton">
-        {[0, 1, 2, 3, 4].map((row) => <div key={row}><SkeletonBlock width="45%" height={16} /><SkeletonBlock width="28%" height={16} /></div>)}
-      </div></LoadingSkeleton>
+      : !result ? <TaskTableSkeleton />
       : !result.tasks.length ? <div className="task-empty"><Icon name="task_alt" /><h2>{result.hasTasks ? "No tasks match these filters" : "No tasks yet"}</h2>
         <p>{result.hasTasks ? "Try changing your filters." : "Add a task to start planning your wedding."}</p>
         {!result.hasTasks && <button className="button button-primary" onClick={openNew}>Add task</button>}

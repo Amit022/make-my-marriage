@@ -1,0 +1,48 @@
+.workspace-shimmer-content { display: grid; gap: clamp(10px, 1.05vw, 16px); min-width: 0; }
+.workspace-shimmer-lines { display: grid; gap: 8px; min-width: 0; }
+.workspace-shimmer-heading,
+.workspace-shimmer-inline { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.workspace-shimmer-heading { justify-content: space-between; }
+.workspace-shimmer-hero { display: grid; gap: 10px; width: min(100%, 640px); }
+.workspace-shimmer-hero .skeleton-block { opacity: .72; }
+.workspace-shimmer-surface { background: var(--white, #fff); border: 1px solid var(--overview-line); border-radius: 20px; }
+.workspace-shimmer-compact-list { display: grid; }
+.workspace-shimmer-compact-list > div {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+}
+.workspace-shimmer-compact-list > div + div { border-top: 1px solid var(--overview-line); }
+.workspace-shimmer-cues li { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 18px; }
+.workspace-shimmer-cues li + li { border-top: 1px solid var(--overview-line); }
+.workspace-shimmer-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.workspace-shimmer-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.workspace-shimmer-budget-card { padding: 22px; min-height: 140px; }
+.workspace-shimmer-grid > div { display: grid; gap: 12px; padding: 18px; }
+.workspace-shimmer-placeholder { min-height: 340px; }
+.workspace-shimmer-placeholder .workspace-shimmer-lines { width: 75%; }
+
+@media (max-width: 660px) {
+  .workspace-shimmer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-shimmer-pair { grid-template-columns: minmax(0, 1fr); }
+  .workspace-shimmer-cues li { grid-template-columns: 58px minmax(0, 1fr) auto; }
+}
+
+.overview-nav-group > .workspace-shimmer-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 4px 14px;
+}
+
+@media (max-width: 960px) {
+  .overview-nav-group > .workspace-shimmer-nav-item { min-height: 36px; }
+}
+
+@media (max-width: 660px) {
+  .overview-layout-modern .overview-topbar[data-workspace-header="standard"] { min-height: 92px; }
+  .overview-layout-modern .overview-topbar[data-workspace-header="events"] { min-height: 138px; }
+}

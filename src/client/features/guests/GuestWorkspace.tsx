@@ -133,7 +133,14 @@ export function GuestWorkspace({ weddingId, page, admin, onPreviewInvite, onSumm
       </header>
       {summary ? <GuestSummaryCard summary={summary} /> : summaryFailed ? <div className="guest-card guest-directory-summary">
         <p>Couldn’t load the invitation summary. <button className="overview-text-action" type="button" onClick={() => setListRevision((value) => value + 1)}>Retry</button></p>
-      </div> : <LoadingSkeleton className="guest-card guest-directory-summary" label="Loading invitation summary"><SkeletonBlock width="100%" height={78} /></LoadingSkeleton>}
+      </div> : <LoadingSkeleton className="guest-card guest-directory-summary" label="Loading invitation summary">
+        <dl>
+          {["Total invited", "Confirmed", "Awaiting RSVP", "Declined"].map((label) => <div key={label}>
+            <dt>{label}</dt><dd><SkeletonBlock width="55%" height={23} /></dd>
+          </div>)}
+        </dl>
+        <div className="guest-directory-progress"><SkeletonBlock height={8} /></div>
+      </LoadingSkeleton>}
       <GuestDirectory admin={admin} guestPath={guestPath} options={options} optionsFailed={optionsFailed} retryOptions={retryOptions} revision={listRevision} onRetryInvite={retryInvite} onRemoved={(guest) => {
         setListRevision((count) => count + 1);
         showToast({ tone: "success", message: `${guest.displayName} was removed.` });

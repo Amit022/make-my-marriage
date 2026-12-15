@@ -1,51 +1,52 @@
+import type { GuestPage } from "../guests/GuestWorkspace.js";
+import type { EventPage } from "../events/EventsWorkspace.js";
 import { OnboardingLayout } from "./OnboardingLayout.js";
 import { LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
-import { GuestTableSkeleton } from "../guests/GuestTableSkeleton.js";
+import { WorkspaceContentSkeleton, type WorkspaceView } from "./WorkspaceSkeletons.js";
 
-export function WeddingWorkspaceSkeleton({ guests }: { guests: boolean }) {
+export function weddingLoadingView({ guestPage, eventPage, taskPage, budgetPage, organizersPage, schedulePage, comingSoonPage }: {
+  guestPage?: GuestPage; eventPage?: EventPage; taskPage?: boolean; budgetPage?: boolean;
+  organizersPage?: boolean; schedulePage?: boolean; comingSoonPage?: string;
+}, vendor: boolean, fromEventDetails: boolean): WorkspaceView {
+  if (eventPage) return eventPage.mode === "view" || (eventPage.mode === "edit" && fromEventDetails) ? "event" : "events";
+  if (guestPage) return "guests";
+  if (taskPage) return "tasks";
+  if (budgetPage) return vendor ? "vendor" : "budget";
+  if (organizersPage) return "organizers";
+  if (schedulePage) return "schedule";
+  if (comingSoonPage) return "coming-soon";
+  return "overview";
+}
+
+export function WeddingWorkspaceSkeleton({ view }: { view: WorkspaceView }) {
   return (
-    <LoadingSkeleton label={guests ? "Opening the guest workspace" : "Opening your wedding workspace"}>
-      <div className="overview-layout">
-        <div className="overview-sidebar">
-          <SkeletonBlock width="84%" height={22} />
-          <div className="overview-navigation workspace-skeleton-navigation">
-            {[0, 1, 2, 3, 4, 5].map((item) => (
-              <SkeletonBlock key={item} width={item % 2 ? "62%" : "78%"} height={38} />
-            ))}
+    <LoadingSkeleton label="Opening your wedding workspace">
+      <div className={`overview-layout overview-layout-modern overview-layout-${view === "vendor" ? "budget" : view}`}>
+        <aside className="overview-sidebar">
+          <div className="overview-sidebar-heading"><span className="workspace-shimmer-brand">Make My Marriage</span></div>
+          <div className="overview-wedding-card workspace-shimmer-lines">
+            <SkeletonBlock width="68%" height={16} />
+            <SkeletonBlock width="86%" height={12} />
+            <SkeletonBlock height={8} />
           </div>
-        </div>
-        <div className="overview-topbar workspace-skeleton-topbar">
-          <SkeletonBlock width="min(38%, 230px)" height={16} />
-          <SkeletonBlock width="min(30%, 160px)" height={34} />
-        </div>
-        <div className="overview-main">
-          <div className="skeleton-stack">
-            <SkeletonBlock width="min(68%, 420px)" height={36} />
-            <SkeletonBlock width="min(85%, 520px)" />
+          <div className="overview-navigation overview-navigation-grouped">
+            {[4, 3, 2, 2].map((count, group) => <div className="overview-nav-group" key={group}>
+              <span className="overview-nav-label"><SkeletonBlock width="95px" height={10} /></span>
+              {Array.from({ length: count }, (_, item) => <span className="workspace-shimmer-nav-item" key={item}>
+                <SkeletonBlock width="15px" height={15} /><SkeletonBlock width={item % 2 ? "95px" : "72px"} height={13} />
+              </span>)}
+            </div>)}
           </div>
-          {guests ? <>
-            <SkeletonBlock width="min(100%, 200px)" height={37} />
-            <SkeletonBlock height={58} />
-            <GuestTableSkeleton byEvent={false} />
-          </> : <>
-            <div className="workspace-skeleton-card skeleton-stack">
-              <SkeletonBlock width="32%" height={20} />
-              <div className="workspace-skeleton-grid">
-                <SkeletonBlock height={88} />
-                <SkeletonBlock height={88} />
-              </div>
-            </div>
-            <div className="workspace-skeleton-grid">
-              {[0, 1, 2, 3].map((card) => (
-                <div className="workspace-skeleton-card skeleton-stack" key={card}>
-                  <SkeletonBlock width="58%" height={19} />
-                  <SkeletonBlock width="85%" />
-                  <SkeletonBlock width="72%" />
-                </div>
-              ))}
-            </div>
-          </>}
-        </div>
+          <div className="overview-guest-card"><div>
+            <SkeletonBlock width="75%" height={16} /><SkeletonBlock height={14} /><SkeletonBlock width="80%" height={14} />
+            <SkeletonBlock height={34} />
+          </div></div>
+        </aside>
+        <header className="overview-topbar workspace-skeleton-topbar" data-workspace-header={view === "events" ? "events" : view === "event" ? "event" : "standard"}>
+          <SkeletonBlock width="min(42%, 260px)" height={18} />
+          <SkeletonBlock width="min(32%, 180px)" height={34} />
+        </header>
+        <main className="overview-main"><WorkspaceContentSkeleton view={view} /></main>
       </div>
     </LoadingSkeleton>
   );

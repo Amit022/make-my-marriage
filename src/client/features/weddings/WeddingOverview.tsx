@@ -9,7 +9,7 @@ import { Link, useLocation } from "react-router-dom";
 import { EventDialog, EventsWorkspace, type EventPage } from "../events/EventsWorkspace.js";
 import { eventTimeLabel, localEventTime } from "../events/event-time.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
-import { LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
+import { CompactListSkeleton, WorkspaceContentSkeleton } from "./WorkspaceSkeletons.js";
 import type { EventList, WeddingEventDetails } from "../../../shared/contracts/event.js";
 import { WeddingInvitationCard } from "../guests/WeddingInvitation.js";
 import type { GuestDirectorySummary } from "../../../shared/contracts/guest.js";
@@ -19,6 +19,8 @@ import { Icon } from "../../components/Icon.js";
 import type { WeddingMembership, WeddingSummary } from "../../../shared/contracts/wedding.js";
 import { formatWeddingDate } from "./WeddingOnboarding.js";
 import "./wedding-overview.css";
+import "./schedule.css";
+import "../budget/budget.css";
 
 const ScheduleWorkspace = lazy(() => import("./ScheduleWorkspace.js"));
 const OrganizersWorkspace = lazy(() => import("./OrganizersWorkspace.js"));
@@ -274,7 +276,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
         </div>
       </aside>
 
-      <header className="overview-topbar">
+      <header className="overview-topbar" data-workspace-header={eventListPage ? "events" : eventDetailLayout ? "event" : "standard"}>
         {eventDetailLayout ? <div className="overview-topbar-details" ref={setEventTitleSlot} /> : <div className="overview-topbar-details">
           <strong>{couple}</strong>
           <span>{sample ? "Nov 14–16, 2027 · Udaipur" : <><time dateTime={wedding.weddingDate}>{formatWeddingDate(wedding.weddingDate)}</time> · {wedding.primaryLocation}</>}</span>
@@ -299,15 +301,15 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
       </header>
 
       <main ref={main} className="overview-main" id="wedding-overview" tabIndex={0} aria-label="Wedding workspace content">
-        {comingSoonPage ? <ComingSoon page={comingSoonPage} /> : schedulePage ? <Suspense fallback={<LoadingSkeleton label="Loading day-of schedule"><SkeletonBlock width="100%" height={180} /></LoadingSkeleton>}>
+        {comingSoonPage ? <ComingSoon page={comingSoonPage} /> : schedulePage ? <Suspense fallback={<WorkspaceContentSkeleton view="schedule" />}>
           <ScheduleWorkspace key={wedding.id} wedding={wedding} />
-        </Suspense> : organizersPage ? <Suspense fallback={<LoadingSkeleton label="Loading wedding team"><SkeletonBlock width="100%" height={180} /></LoadingSkeleton>}>
+        </Suspense> : organizersPage ? <Suspense fallback={<WorkspaceContentSkeleton view="organizers" />}>
           <OrganizersWorkspace key={wedding.id} weddingId={wedding.id} timeZone={wedding.timeZone} brideName={wedding.brideName} groomName={wedding.groomName}
             partnerPending={partnerStatus === "pending"} onInvitePartner={() => setInviteKind("partner")} />
-        </Suspense> : budgetPage ? <Suspense fallback={<LoadingSkeleton label="Loading budget and vendors"><SkeletonBlock width="100%" height={230} /></LoadingSkeleton>}>
+        </Suspense> : budgetPage ? <Suspense fallback={<WorkspaceContentSkeleton view={new URLSearchParams(search).has("vendor") ? "vendor" : "budget"} />}>
           <BudgetWorkspace key={wedding.id} wedding={wedding} />
         </Suspense> : taskPage ? <TasksWorkspace key={wedding.id} wedding={wedding} onOpenCount={setTaskCount} /> : eventDesign ? <>
-          <Suspense fallback={<LoadingSkeleton label="Loading event design preview"><SkeletonBlock width="100%" height={210} /></LoadingSkeleton>}>
+          <Suspense fallback={<WorkspaceContentSkeleton view="events" />}>
             <EventsDesignPreview />
           </Suspense>
           <footer className="events-design-mode"><span>Design preview · Sample events</span><Link className="overview-text-action" to={eventsPath}>Live events</Link></footer>
@@ -374,7 +376,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
               subtitle={sample ? "184 confirmed · 36 awaiting reply" : "Replies for the next three upcoming events"}
               action="Guest list" actionPath={guestsPath} summary="Guests reply via their invitation link" footerAction="Send reminder">
               {rsvpFailed && !sample ? <p>Couldn’t load event RSVPs.</p>
-                : !rsvpRows ? <LoadingSkeleton label="Loading event RSVPs"><SkeletonBlock width="80%" /></LoadingSkeleton>
+                : !rsvpRows ? <CompactListSkeleton label="Loading event RSVPs" />
                 : rsvpRows.length ? <ul className="overview-rsvps">{rsvpRows.map((event) => (
                   <li key={"id" in event ? event.id : event.name}>
                     <div><h3>{"id" in event ? <Link to={`${guestsPath}?eventId=${event.id}`}>{event.name}</Link> : event.name}</h3>
@@ -482,7 +484,7 @@ function UpcomingEvents({ wedding, path, result, failed, eventBadge, onAdd }: {
       action="See all events" actionPath={path} summary={result ? previewCount(result.events.length, result.total ?? result.events.length, "upcoming event", "upcoming events") : ""}
       footerAction="+ Add event" onFooterAction={onAdd}>
       {failed ? <p>Couldn’t load upcoming events.</p> : !events ? (
-        <LoadingSkeleton label="Loading upcoming events"><SkeletonBlock width="65%" /></LoadingSkeleton>
+        <CompactListSkeleton label="Loading upcoming events" />
       ) : events.length ? (
         <ul className="overview-rows">{events.map((event) => {
           const { date } = localEventTime(event.startsAt, wedding.timeZone);
@@ -542,7 +544,7 @@ function UpcomingTasks({ path, timeZone, options, revision, onCount, onChange, o
     footerAction="+ Add task" onFooterAction={onAdd}>
     {failed ? <p>Couldn’t load tasks. <button type="button" className="overview-text-action"
       onClick={() => { setFailed(false); setRetry((value) => value + 1); }}>Retry</button></p>
-      : !result ? <LoadingSkeleton label="Loading tasks due next"><SkeletonBlock width="65%" /></LoadingSkeleton>
+      : !result ? <CompactListSkeleton label="Loading tasks due next" />
       : result.tasks.length ? <ul className="overview-rows overview-task-rows">{result.tasks.map((task) => {
         const overdue = task.dueDate && task.dueDate < today;
         const owner = options?.owners.find(({ id }) => id === task.assigneeId)?.name;

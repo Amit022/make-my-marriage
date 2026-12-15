@@ -136,7 +136,6 @@
 .task-empty h2 { margin: 6px 0; }
 .task-empty p { color: var(--ink-muted); }
 .task-more { margin: 12px; }
-.tasks-skeleton > div { display: flex; justify-content: space-between; padding: 23px; border-bottom: 1px solid var(--overview-line); }
 
 .task-visually-hidden {
   position: absolute;

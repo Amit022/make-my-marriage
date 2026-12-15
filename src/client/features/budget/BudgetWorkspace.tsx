@@ -1,3 +1,4 @@
+import { WorkspaceContentSkeleton } from "../weddings/WorkspaceSkeletons.js";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { budgetCategories, currencyDigits, installmentInput, moneyMinor, paymentInput, paymentMethods, vendorInput, vendorPaid, vendorStatus,
@@ -6,12 +7,11 @@ import { taskToday } from "../../../shared/contracts/task.js";
 import type { WeddingSummary } from "../../../shared/contracts/wedding.js";
 import { FormSelect } from "../../components/FormSelect.js";
 import { Icon } from "../../components/Icon.js";
-import { LoadingAction, LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
+import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { EventDialog } from "../events/EventsWorkspace.js";
 import { budgetSample } from "./budget-sample.js";
-import "./budget.css";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 const dateLabel = (date: string) => dateFormat.format(new Date(date));
@@ -68,7 +68,7 @@ export default function BudgetWorkspace({ wedding }: { wedding: WeddingSummary }
   }, [selected, preview]);
 
   if (error && !data) return <div className="budget-card"><p role="alert">{error}</p><button className="overview-text-action" onClick={() => setAttempt((value) => value + 1)}>Retry</button></div>;
-  if (!data) return <LoadingSkeleton label="Loading budget and vendors"><SkeletonBlock width="100%" height={230} /></LoadingSkeleton>;
+  if (!data) return <WorkspaceContentSkeleton view={selected ? "vendor" : "budget"} />;
 
   const vendor = data.vendors.find(({ id }) => id === selected);
   const eventName = (entry: Vendor) => entry.eventId ? data.events.find(({ id }) => id === entry.eventId)?.name ?? "Unavailable event" : "Wedding-wide";

@@ -1,8 +1,9 @@
+import { OrganizerRowsSkeleton } from "./WorkspaceSkeletons.js";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { OrganizerRoster, PendingOrganizerInvite, PlanningMember } from "../../../shared/contracts/organizer.js";
 import { Icon } from "../../components/Icon.js";
-import { LoadingAction, LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
+import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { EventDialog } from "../events/EventsWorkspace.js";
@@ -104,7 +105,7 @@ export default function OrganizersWorkspace({ weddingId, timeZone, brideName, gr
     </p>
     {error && !isPreview ? <section className="organizers-card"><p role="alert">{error}</p>
       <button type="button" className="button button-secondary" onClick={() => setAttempt((value) => value + 1)}>Retry</button>
-    </section> : !roster ? <LoadingSkeleton className="organizers-card" label="Loading wedding team"><SkeletonBlock width="100%" height={130} /></LoadingSkeleton>
+    </section> : !roster ? <OrganizerRowsSkeleton />
       : <>
         <section className="organizers-section" aria-labelledby="organizers-team">
           <header><h2 id="organizers-team">Wedding team</h2>

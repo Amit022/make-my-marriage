@@ -1,9 +1,10 @@
+import { EventRowsSkeleton, WorkspaceContentSkeleton } from "../weddings/WorkspaceSkeletons.js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { EventList, WeddingEvent, WeddingEventDetails } from "../../../shared/contracts/event.js";
 import type { WeddingSummary } from "../../../shared/contracts/wedding.js";
 import { Icon } from "../../components/Icon.js";
-import { LoadingAction, LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
+import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { EventDetailPage } from "./EventDetailPage.js";
@@ -242,12 +243,7 @@ export function EventsWorkspace({ wedding, page, admin, titleSlot, actionsSlot }
         <p role="alert">Couldn’t load events. {error}</p>
         <button className="button button-secondary" type="button" onClick={refresh}>Try again</button>
       </div> : !result ? (
-        <LoadingSkeleton label="Loading events">
-          <div className="events-loading">
-            <SkeletonBlock width="190px" height={18} />
-            {[0, 1, 2].map((row) => <SkeletonBlock key={row} height={86} />)}
-          </div>
-        </LoadingSkeleton>
+        <EventRowsSkeleton />
       ) : days.size === 0 ? (
         <div className="events-empty"><Icon name="event" />
           <h2>No events yet</h2>
@@ -321,11 +317,6 @@ export function EventsWorkspace({ wedding, page, admin, titleSlot, actionsSlot }
 }
 
 function EventDetailsLoading({ error }: { error: string }) {
-  return <div className="event-detail-body">
-    {error ? <p className="wedding-field-error" role="alert">{error}</p> : (
-      <LoadingSkeleton label="Loading event">
-        <div className="skeleton-stack"><SkeletonBlock width="65%" /><SkeletonBlock width="42%" /></div>
-      </LoadingSkeleton>
-    )}
-  </div>;
+  return error ? <div className="event-detail-body"><p className="wedding-field-error" role="alert">{error}</p></div>
+    : <WorkspaceContentSkeleton view="event" />;
 }

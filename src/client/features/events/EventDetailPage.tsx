@@ -1,3 +1,4 @@
+import { CompactListSkeleton } from "../weddings/WorkspaceSkeletons.js";
 import { LinkTaskDialog } from "../tasks/LinkTaskDialog.js";
 import { ExistingGuestDialog } from "./ExistingGuestDialog.js";
 import { taskLabels, taskToday, type TaskList, type TaskOptions, type WeddingTask } from "../../../shared/contracts/task.js";
@@ -12,7 +13,7 @@ import { eventStreamRequest, type WeddingEvent, type WeddingEventDetails } from 
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { AddGuestDialog } from "../guests/AddGuestDialog.js";
 import { Icon } from "../../components/Icon.js";
-import { LoadingAction, LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
+import { LoadingAction } from "../../components/LoadingSkeleton.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { eventDayLabel, eventTimeLabel, eventZoneLabel, localEventTime } from "./event-time.js";
 
@@ -217,7 +218,7 @@ function EventTasksCard({ path, eventId, eventName, timeZone, onCount }: {
     <p>Checklist linked to this event</p>
     {failed ? <p>Couldn’t load tasks. <button type="button" className="event-detail-back"
       onClick={() => setRevision((value) => value + 1)}>Retry</button></p>
-      : !summary ? <LoadingSkeleton label="Loading event tasks"><SkeletonBlock width="65%" /></LoadingSkeleton>
+      : !summary ? <CompactListSkeleton label="Loading event tasks" />
       : tasks.length ? <ul className="overview-rows overview-task-rows event-details-task-rows">{tasks.map((task) => {
         const overdue = task.status !== "done" && task.dueDate && task.dueDate < today;
         const owner = options?.owners.find(({ id }) => id === task.assigneeId)?.name;

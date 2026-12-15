@@ -4,11 +4,11 @@ import { eventCueTags, type ScheduleCue } from "../../../shared/contracts/event-
 import type { WeddingSummary } from "../../../shared/contracts/wedding.js";
 import { FormSelect } from "../../components/FormSelect.js";
 import { Icon } from "../../components/Icon.js";
-import { LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
+import { SkeletonBlock } from "../../components/LoadingSkeleton.js";
+import { ScheduleRowsSkeleton } from "./WorkspaceSkeletons.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { CueDialog } from "../events/EventCues.js";
 import { eventDayLabel, eventInstant, eventTimeLabel, eventZoneLabel, localEventTime } from "../events/event-time.js";
-import "./schedule.css";
 
 type ScheduleData = {
   cues: ScheduleCue[];
@@ -59,7 +59,7 @@ export default function ScheduleWorkspace({ wedding }: { wedding: WeddingSummary
     </header>
     {error ? <section className="schedule-card"><p role="alert">{error}</p>
       <button type="button" className="button button-secondary" onClick={() => setRevision((value) => value + 1)}>Retry</button></section>
-      : !data ? <LoadingSkeleton label="Loading day-of schedule"><SkeletonBlock width="100%" height={180} /></LoadingSkeleton>
+      : !data ? <><div className="schedule-day-bar"><div className="workspace-shimmer-inline"><SkeletonBlock width="76px" height={34} /><SkeletonBlock width="76px" height={34} /></div></div><SkeletonBlock width="180px" height={20} /><ScheduleRowsSkeleton /></>
         : <>
           <div className="schedule-toolbar schedule-day-bar">
             <div className="schedule-days" role="group" aria-label="Schedule date">

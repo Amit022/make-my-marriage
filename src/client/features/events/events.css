@@ -189,13 +189,9 @@
   color: var(--primary-deep);
 }
 
-.events-empty,
-.events-loading {
+.events-empty {
   display: grid;
   gap: 10px;
-}
-
-.events-empty {
   min-height: 180px;
   place-content: center;
   justify-items: center;
@@ -205,10 +201,6 @@
 
 .events-empty > .material-symbols-outlined {
   color: var(--primary);
-}
-
-.events-loading {
-  gap: 12px;
 }
 
 .wedding-dialog.event-dialog,

@@ -61,3 +61,11 @@
     animation: none;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-submit[aria-busy="true"] {
+    background-image: linear-gradient(105deg, transparent 34%, #ffffff24 50%, transparent 66%);
+    background-size: 220% 100%;
+    animation: skeleton-sweep 1.65s ease-in-out infinite;
+  }
+}
