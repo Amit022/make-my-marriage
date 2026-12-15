@@ -286,34 +286,34 @@ Responses: `attending`, `not_attending`; `maybe` and party-size fields remain pr
 
 ### Budget workspace
 
-The planner-only workspace uses `GET /weddings/:weddingId/budget` to read the target, vendors, installments, payments, and available events. Use `PUT /weddings/:weddingId/budget/target` to set the wedding cap. Vendor creates and edits use `POST /weddings/:weddingId/vendors` and `PATCH /weddings/:weddingId/vendors/:vendorId`. Use `POST /weddings/:weddingId/vendors/:vendorId/installments` to schedule an installment and `POST /weddings/:weddingId/vendors/:vendorId/payments` to record an external payment with a retry-safe request ID. Amounts are integer minor units in the wedding currency.
+The Couple Admin-only workspace uses `GET /weddings/:weddingId/budget` to read the target, vendors, installments, payments, and available events. Use `PUT /weddings/:weddingId/budget/target` to set the wedding cap. Vendor creates and edits use `POST /weddings/:weddingId/vendors` and `PATCH /weddings/:weddingId/vendors/:vendorId`. Use `POST /weddings/:weddingId/vendors/:vendorId/installments` to schedule an installment and `POST /weddings/:weddingId/vendors/:vendorId/payments` to record an external payment with a retry-safe request ID. Amounts are integer minor units in the wedding currency.
 
 ### Proposed additional vendor endpoints
 
-- `GET /weddings/:weddingId/vendors` — member read; filters/search/pagination.
-- `POST /weddings/:weddingId/vendors` — admin/organizer; name, category, contact, agreed amount/currency, notes.
-- `GET /weddings/:weddingId/vendors/:vendorId` — member read.
-- `PATCH /weddings/:weddingId/vendors/:vendorId` — admin/organizer.
-- `DELETE /weddings/:weddingId/vendors/:vendorId` — admin/organizer archive; preserve payments.
+- `GET /weddings/:weddingId/vendors` — Couple Admin read; filters/search/pagination.
+- `POST /weddings/:weddingId/vendors` — Couple Admin; name, category, contact, agreed amount/currency, notes.
+- `GET /weddings/:weddingId/vendors/:vendorId` — Couple Admin read.
+- `PATCH /weddings/:weddingId/vendors/:vendorId` — Couple Admin.
+- `DELETE /weddings/:weddingId/vendors/:vendorId` — Couple Admin archive; preserve payments.
 
 ### Budget items and expenses
 
-- `GET /weddings/:weddingId/budget-items` — member read; filters category/event/vendor.
-- `POST /weddings/:weddingId/budget-items` — admin/organizer; title, category, estimate, event/vendor, notes.
-- `PATCH /weddings/:weddingId/budget-items/:itemId` — admin/organizer.
-- `GET /weddings/:weddingId/expenses` — member read.
-- `POST /weddings/:weddingId/expenses` — admin/organizer; amount, date, category, vendor/event links, notes.
-- `PATCH /weddings/:weddingId/expenses/:expenseId` — admin/organizer.
-- Delete/archive endpoints are admin/organizer and must preserve audit/financial history.
+- `GET /weddings/:weddingId/budget-items` — Couple Admin read; filters category/event/vendor.
+- `POST /weddings/:weddingId/budget-items` — Couple Admin; title, category, estimate, event/vendor, notes.
+- `PATCH /weddings/:weddingId/budget-items/:itemId` — Couple Admin.
+- `GET /weddings/:weddingId/expenses` — Couple Admin read.
+- `POST /weddings/:weddingId/expenses` — Couple Admin; amount, date, category, vendor/event links, notes.
+- `PATCH /weddings/:weddingId/expenses/:expenseId` — Couple Admin.
+- Delete/archive endpoints are Couple Admin and must preserve audit/financial history.
 
 ### Payments
 
-- `GET /weddings/:weddingId/payments` — member read; filters `status`, `dueBefore`, `vendorId`.
-- `POST /weddings/:weddingId/payments` — admin/organizer; vendorId/expenseId, amountMinor, currency, dueAt, status.
-- `PATCH /weddings/:weddingId/payments/:paymentId` — admin/organizer; update dueAt/status/paidAt/amount.
+- `GET /weddings/:weddingId/payments` — Couple Admin read; filters `status`, `dueBefore`, `vendorId`.
+- `POST /weddings/:weddingId/payments` — Couple Admin; vendorId/expenseId, amountMinor, currency, dueAt, status.
+- `PATCH /weddings/:weddingId/payments/:paymentId` — Couple Admin; update dueAt/status/paidAt/amount.
 - `DELETE /weddings/:weddingId/payments/:paymentId` — archive with audit; do not process money.
 
-All these routes are planner-only. Budget visibility is currently specified as organizer access; if the couple later needs restricted budgets, add an explicit capability policy.
+All budget, vendor, expense, and payment routes require active Couple Admin membership in the requested wedding.
 
 ## 8. Day-of schedule
 
@@ -441,6 +441,6 @@ The API derives action availability from the current role. Amounts are sample st
 5. Exact guest link exchange/session durations.
 6. Photo types, file-size limits, quota, and derivative sizes.
 7. Upload processor/Lambda callback design.
-8. Budget visibility policy (current design grants organizers read/write).
+8. Any future expansion of the Couple Admin-only budget visibility policy.
 9. Event and guest soft-delete/cascade/retention policy.
 10. Locale, currency, and timezone validation rules.

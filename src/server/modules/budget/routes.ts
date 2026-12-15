@@ -25,7 +25,7 @@ function route(handler: (req: Request<Params>, res: Response, context: Context) 
     if (!budgetId.safeParse(req.params.weddingId).success) return fail(res, 404, "NOT_FOUND", "Wedding not found.");
     const weddingId = new ObjectId(req.params.weddingId);
     const { memberships, weddings } = await getWeddingStore();
-    const member = await memberships.findOne({ weddingId, userId: user._id, status: "active", role: { $in: ["admin", "organizer"] } });
+    const member = await memberships.findOne({ weddingId, userId: user._id, status: "active", role: "admin" });
     if (!member) return fail(res, 404, "NOT_FOUND", "Wedding not found.");
     const database = await getDatabase();
     const wedding = await weddings.findOne({ _id: weddingId });

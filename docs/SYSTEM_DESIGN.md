@@ -172,7 +172,8 @@ flowchart TD
 | Manage organizer roster | Yes | No | No |
 | Create/edit events | Yes | Yes | No |
 | Delete events | Yes | No | No |
-| Manage tasks, guests, RSVPs, budget, vendors, payments, schedule | Yes | Yes | No |
+| Manage tasks, guests, RSVPs, and schedule | Yes | Yes | No |
+| View and manage budget, vendors, and payments | Yes | No | No |
 | Configure invitation and YouTube link | Yes | Yes | No |
 | RSVP | On behalf of guest | On behalf of guest | Own token scope only |
 | View/upload gallery | Yes | Yes | With gallery grant |
@@ -253,7 +254,7 @@ sequenceDiagram
 
 ### 8.7 Budget/vendor/payment
 
-- Planning user creates budget item/vendor/expense/payment records.
+- A Couple Admin creates budget item, vendor, expense, and payment records.
 - Dashboard summarizes estimates/actuals, paid/outstanding amounts, and upcoming due dates.
 - No payment processing or card/bank details.
 

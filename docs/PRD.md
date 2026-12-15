@@ -52,7 +52,7 @@ A guest opens a wedding or invitation link. Guests receiving a new email invitat
 | Remove guests | Yes | No | No |
 | Record an RSVP received offline | Yes | Yes | No |
 | Submit/update own scoped RSVP | On behalf of guest | On behalf of guest | Yes, without account |
-| Manage expenses, vendors, and payments | Yes | Yes | No |
+| View and manage budgets, expenses, vendors, and payments | Yes | No | No |
 | Edit invitation page/video link | Yes | Yes | No |
 | Add/update YouTube Live link | Yes | Yes | No |
 | Manage day-of schedule | Yes | Yes | No |
@@ -164,7 +164,7 @@ The guest directory lets couple admins list and add guests while keeping the sha
 
 ### 7.6 Budget, expenses, vendors, and payments
 
-- Planning users can record budget line items/estimates and actual expenses by category, amount, date, optional event, and notes.
+- Couple Admins can record budget line items/estimates and actual expenses by category, amount, date, optional event, and notes.
 - Vendor records include name, service/category, contact details, agreed total, and notes.
 - Payment records include amount, due date, status, and paid date.
 - Show estimated/agreed, paid, and remaining amounts clearly.
@@ -252,7 +252,7 @@ The guest directory lets couple admins list and add guests while keeping the sha
 
 - Couple can complete setup without creating any events.
 - Couple and organizer can create/edit events; organizer cannot delete; admin can delete with confirmation.
-- Organizers can manage tasks, guests/RSVP records, budget/vendors, invitation settings, stream link, and day-of schedule.
+- Organizers can manage tasks, guests/RSVP records, invitation settings, stream link, and day-of schedule.
 - Couple/admin can invite/revoke organizers.
 - Tasks support ownership, due dates, and completion.
 - Guest list assigns invitees to individual events and shows RSVP status per event.

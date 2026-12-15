@@ -248,7 +248,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
           {navigation.map(([group, items]) => <div className="overview-nav-group" key={group}>
             <span className="overview-nav-label">{group}</span>
             {items.map(([icon, label, id]) => {
-              if (label === "Organizers" && role !== "admin") return null;
+              if ((id === "budget" || label === "Organizers") && role !== "admin") return null;
               const active = budgetPage ? id === "budget" : taskPage ? id === "tasks" : eventPage ? id === "events" : guestPage ? id === "guests" : id === "wedding-overview";
               const badge = sample ? sampleNavBadges[label] : id === "events" ? eventCount : id === "tasks" && taskCount !== undefined ? `${taskCount} open`
                 : id === "guests" && guestSummary ? `${guestSummary.confirmed}/${guestSummary.invited}`
