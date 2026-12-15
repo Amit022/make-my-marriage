@@ -18,6 +18,7 @@ const listQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: id.optional(),
   includeTotal: z.literal("true").optional(),
+  includeRsvps: z.literal("true").optional(),
 });
 const revision = z.object({ expectedRevision: z.number().int().nonnegative().optional() });
 
@@ -51,12 +52,31 @@ function parseDetails(body: unknown, res: Response) {
   return { ...details, startsAt: new Date(startsAt), endsAt: endsAt ? new Date(endsAt) : null };
 }
 
+async function eventRsvpCounts(weddingId: ObjectId, eventIds: ObjectId[]) {
+  const totals = new Map(eventIds.map((eventId) => [eventId.toHexString(),
+    { no_response: 0, attending: 0, not_attending: 0, maybe: 0 } satisfies EventRsvpCounts]));
+  if (!eventIds.length) return totals;
+  const { invitations, guests } = await getGuests();
+  const counts = await invitations.aggregate<{ _id: { eventId: ObjectId; response: keyof EventRsvpCounts }; count: number }>([
+    { $match: { weddingId, eventId: { $in: eventIds }, invitationStatus: "invited", archivedAt: null } },
+    { $lookup: { from: guests.collectionName, localField: "guestId", foreignField: "_id",
+      pipeline: [{ $match: { weddingId, archivedAt: null } }, { $project: { _id: 1 } }], as: "activeGuest" } },
+    { $match: { "activeGuest.0": { $exists: true } } },
+    { $group: { _id: { eventId: "$eventId", response: "$response" }, count: { $sum: 1 } } },
+  ]).toArray();
+  for (const { _id, count } of counts) {
+    const event = totals.get(_id.eventId.toHexString());
+    if (event && Object.hasOwn(event, _id.response)) event[_id.response] = count;
+  }
+  return totals;
+}
+
 export const eventRouter = Router();
 
 eventRouter.get("/:weddingId/events", memberRoute(async (req, res, { weddingId }) => {
   const input = listQuery.safeParse(req.query);
   if (!input.success) return fail(res, 400, "VALIDATION_ERROR", "Check the event filters.");
-  const { state, from, to, limit, cursor, includeTotal } = input.data;
+  const { state, from, to, limit, cursor, includeTotal, includeRsvps } = input.data;
   const { events } = await getEventStore();
   const base = { weddingId, deletedAt: null };
   const filters: Filter<WeddingEventRecord>[] = [base];
@@ -80,7 +100,9 @@ eventRouter.get("/:weddingId/events", memberRoute(async (req, res, { weddingId }
     events.find({ $and: filters }).sort({ startsAt: 1, _id: 1 }).limit(limit + 1).toArray(),
     includeTotal ? events.countDocuments(countFilter) : undefined,
   ]);
-  const page = records.slice(0, limit).map(eventDetails);
+  const pageRecords = records.slice(0, limit);
+  const counts = includeRsvps ? await eventRsvpCounts(weddingId, pageRecords.map(({ _id }) => _id)) : undefined;
+  const page = pageRecords.map((record) => ({ ...eventDetails(record), rsvpCounts: counts?.get(record._id.toHexString()) }));
   res.json({ events: page, total, nextCursor: records.length > limit ? page.at(-1)?.id : null });
 }));
 
@@ -102,17 +124,8 @@ eventRouter.get("/:weddingId/events/:eventId", memberRoute(async (req, res, { we
   const { events } = await getEventStore();
   const record = filter && await events.findOne(filter);
   if (!record) return fail(res, 404, "NOT_FOUND", "Event not found.");
-  const { invitations, guests } = await getGuests();
-  const counts = await invitations.aggregate<{ _id: keyof EventRsvpCounts; count: number }>([
-    { $match: { weddingId, eventId: record._id, invitationStatus: "invited", archivedAt: null } },
-    { $lookup: { from: guests.collectionName, localField: "guestId", foreignField: "_id",
-      pipeline: [{ $match: { weddingId, archivedAt: null } }, { $project: { _id: 1 } }], as: "activeGuest" } },
-    { $match: { "activeGuest.0": { $exists: true } } },
-    { $group: { _id: "$response", count: { $sum: 1 } } },
-  ]).toArray();
-  const rsvpCounts: EventRsvpCounts = { no_response: 0, attending: 0, not_attending: 0, maybe: 0 };
-  for (const { _id, count } of counts) if (Object.hasOwn(rsvpCounts, _id)) rsvpCounts[_id] = count;
-  res.json({ ...eventDetails(record), rsvpCounts });
+  const counts = await eventRsvpCounts(weddingId, [record._id]);
+  res.json({ ...eventDetails(record), rsvpCounts: counts.get(record._id.toHexString()) });
 }));
 
 eventRouter.put("/:weddingId/events/:eventId/youtube-live", memberRoute(async (req, res, { weddingId, userId }) => {

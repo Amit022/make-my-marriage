@@ -26,6 +26,14 @@ export const eventSuggestions = [
   { type: "sangeet", name: "Sangeet" },
   { type: "ceremony", name: "Wedding Ceremony" },
   { type: "reception", name: "Reception" },
+  { type: "engagement", name: "Engagement" },
+  { type: "roka", name: "Roka" },
+  { type: "welcome_dinner", name: "Welcome Dinner" },
+  { type: "cocktail", name: "Cocktail Party" },
+  { type: "baraat", name: "Baraat" },
+  { type: "varmala", name: "Varmala" },
+  { type: "vidai", name: "Vidai" },
+  { type: "farewell_brunch", name: "Farewell Brunch" },
 ] as const;
 
 const location = z.object({
@@ -51,5 +59,5 @@ export type EventDetails = z.infer<typeof eventDetailsRequest>;
 export type WeddingEvent = EventDetails & { id: string; revision: number; stream?: EventStream };
 export type EventRsvpCounts = Record<GuestResponseStatus, number>;
 export type WeddingEventDetails = WeddingEvent & { rsvpCounts: EventRsvpCounts };
-export type EventList = { events: WeddingEvent[]; total?: number; nextCursor: string | null };
+export type EventList = { events: (WeddingEvent & { rsvpCounts?: EventRsvpCounts })[]; total?: number; nextCursor: string | null };
 export type EventView = "upcoming" | "past";

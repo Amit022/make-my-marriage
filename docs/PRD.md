@@ -132,7 +132,7 @@ Each event includes name, date, start time, optional end time, location, optiona
 - Couple/admins and organizers can create and edit events.
 - Only admins can delete events; show a confirmation before deletion.
 - Events can be created from onboarding, dashboard, and Events page.
-- Events are listed chronologically and grouped as upcoming/past.
+- Events are listed chronologically with upcoming/past views, day filters, event photos, and RSVP counts. Create event offers editable ceremony suggestions. Custom events use a generic wedding photo when their title does not match a suggestion.
 - Events can be associated with guest invitations, tasks, expenses, schedule entries, and a YouTube Live link.
 
 ### 7.3 Tasks

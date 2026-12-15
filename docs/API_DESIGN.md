@@ -154,7 +154,7 @@ Admin only. Removes organizer membership and invalidates future access. `204`.
 
 ### `GET /weddings/:weddingId/events`
 
-Member read. Query `state=upcoming|past|all`, optional `from`, `to`, `limit`, `cursor`. Returns `{ events, nextCursor }` in chronological order. Pass `includeTotal=true` to include the total matching events across all pages. An event is past when its end time, or start time if no end is set, has passed.
+Member read. Query `state=upcoming|past|all`, optional `from`, `to`, `limit`, `cursor`. Returns `{ events, nextCursor }` in chronological order. Pass `includeTotal=true` to include the total matching events across all pages. Pass `includeRsvps=true` to include RSVP counts for each returned event. An event is past when its end time, or start time if no end is set, has passed.
 
 ### `POST /weddings/:weddingId/events`
 

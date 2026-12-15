@@ -123,6 +123,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const tasksPath = `${workspacePath}/tasks`;
   const eventsPath = `${workspacePath}/events`;
   const overview = !guestPage && !eventPage && !taskPage;
+  const eventListPage = eventPage?.mode === "list" || eventPage?.mode === "new";
   const eventDesign = eventPage?.mode === "list" && new URLSearchParams(search).get("preview") === "design";
   const sample = eventDesign || (overview && sampleDashboard);
   const [eventList, setEventList] = useState<EventList>();
@@ -224,10 +225,10 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   </>;
 
   return (
-    <div className={`overview-layout ${overview || eventDesign ? "overview-layout-modern" : "overview-layout-guests"}`}>
+    <div className={`overview-layout ${overview || eventListPage ? "overview-layout-modern" : "overview-layout-guests"}`}>
       <aside className="overview-sidebar">
         <div className="overview-sidebar-heading"><Link to="/">Make My Marriage</Link></div>
-        {(overview || eventDesign) && <section className="overview-wedding-card" aria-label="Wedding summary">
+        {(overview || eventListPage) && <section className="overview-wedding-card" aria-label="Wedding summary">
           <div><strong>{couple}</strong>{countdown && <span className="overview-tag" data-tone="rose">{countdown.replace(/ days? to go$/, "d left")}</span>}</div>
           <p>{sample ? "14–16 Nov 2027 · Udaipur" : `${formatWeddingDate(wedding.weddingDate)} · ${wedding.primaryLocation}`}</p>
           {readiness !== undefined && <div className="overview-readiness" title={sample ? undefined : readinessLabel}>
@@ -277,7 +278,11 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             <button type="button" className="button button-secondary overview-create" disabled title="Design preview"><Icon name="share" /> Share schedule</button>
             <button type="button" className="button button-primary overview-create" disabled title="Available in Live events"><Icon name="add" /> Create event</button>
           </>}
-          {!guestPage && !eventPage && !taskPage && <button type="button" className="button button-primary overview-create" onClick={openEvent}><Icon name="add" /> Create event</button>}
+          {eventListPage && !eventDesign && <>
+            <Link className="button button-secondary overview-create" to={`${eventsPath}?schedule=share`}><Icon name="share" /> Share schedule</Link>
+            <Link className="button button-primary overview-create" to={`${eventsPath}/new`}><Icon name="add" /> Create event</Link>
+          </>}
+          {overview && <button type="button" className="button button-primary overview-create" onClick={openEvent}><Icon name="add" /> Create event</button>}
         </div>
       </header>
 

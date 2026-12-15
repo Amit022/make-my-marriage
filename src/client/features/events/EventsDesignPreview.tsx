@@ -66,33 +66,31 @@ export default function EventsDesignPreview() {
       <span className="events-zone"><Icon name="schedule" /> India Standard Time (IST)</span>
     </div>
 
-    <div className="events-design-grid">
-      {visibleEvents.map((event) => {
-        const percent = Math.round(event.attending / event.invited * 100);
-        return <article className="events-design-card" key={event.name}>
-          <div className="events-design-photo" data-photo={event.photo} role="img"
-            aria-label={`${event.name}, ${event.date}, day ${event.day}. ${event.attending} of ${event.invited} RSVPs confirmed.`} />
-          <div className="events-design-card-body">
-            <div className="events-design-card-heading"><h2>{event.name}</h2>
-              <span className="overview-tag" data-tone={event.tone}>{event.attire}</span></div>
-            <EventMetadata event={event} />
-            <p className="events-design-description">{event.description}</p>
-            <div className="events-design-confirmation">
-              <div><span>Guest confirmation</span><strong>{percent}% confirmed</strong></div>
-              <progress aria-label={`${event.name} guest confirmation`} value={event.attending} max={event.invited}
-                className="events-design-progress" data-tone={event.photo === "ceremony" ? "burgundy" : "green"} />
-            </div>
+    <ul className="events-live-list">
+      {visibleEvents.map((event) => <li className="events-live-row" key={event.name}>
+        <div className="events-live-date" data-featured={event.photo === "ceremony"}><span>NOV</span><strong>{event.date.slice(4)}</strong></div>
+        <div className="events-live-thumb" aria-hidden="true"><div className="events-design-photo" data-photo={event.photo} /></div>
+        <div className="events-live-description">
+          <div className="events-live-title"><h2>{event.name}</h2>
+            <span className="overview-tag" data-tone={event.tone}>{event.attire}</span>
+            <span className="overview-tag" data-tone="neutral">Day {event.day}</span>
           </div>
-          <footer className="events-design-card-actions">
-            <button type="button" className="button button-primary" onClick={() => setDialog({ kind: "details", event })}>View details</button>
-            <button type="button" className="button button-secondary" disabled title="Available in Live events">Edit</button>
-            <button type="button" className="overview-text-action" onClick={() => setDialog({ kind: "guests", event })}>
-              Guest list <Icon name="arrow_forward" />
-            </button>
-          </footer>
-        </article>;
-      })}
-    </div>
+          <EventMetadata event={event} />
+          <p className="events-design-description">{event.description}</p>
+        </div>
+        <div className="events-live-rsvp">
+          <span>{event.attending} / {event.invited} RSVPs</span>
+          <progress aria-label={`${event.name} guest confirmation`} value={event.attending} max={event.invited}
+            className="events-design-progress" data-tone={event.photo === "ceremony" ? "burgundy" : "green"} />
+        </div>
+        <div className="events-live-actions">
+          <button type="button" className="button button-primary" onClick={() => setDialog({ kind: "details", event })}>View details</button>
+          <button type="button" className="button button-secondary" disabled title="Available in Live events">Edit</button>
+          <button type="button" className="button button-secondary" aria-label={`Guest list for ${event.name}`}
+            onClick={() => setDialog({ kind: "guests", event })}><Icon name="group" /></button>
+        </div>
+      </li>)}
+    </ul>
     {dialog && <EventDialog title={dialog.kind === "itinerary" ? "Guest itinerary" : dialog.kind === "guests" ? `${dialog.event.name} guest list` : dialog.event.name}
       subtitle="Sample event data" busy={false} onClose={() => setDialog(undefined)}>
       <div className="events-design-dialog-body">

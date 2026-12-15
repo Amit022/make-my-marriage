@@ -7,9 +7,11 @@ import { LoadingAction, LoadingSkeleton, SkeletonBlock } from "../../components/
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { EventDetailPage } from "./EventDetailPage.js";
+import { eventPhoto } from "./event-photos.js";
 import { EventForm } from "./EventForm.js";
 import { eventDayLabel, eventTimeLabel, eventZoneLabel, localEventTime } from "./event-time.js";
 import "./events.css";
+import "./events-design-preview.css";
 
 export type EventPage = { mode: "list" | "new" | "view" | "edit"; id?: string };
 
@@ -51,10 +53,13 @@ function eventRange(event: WeddingEvent, timeZone: string) {
 export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSummary; page: EventPage; admin: boolean }) {
   const base = `/weddings/${wedding.id}/events`;
   const navigate = useNavigate();
-  const { state } = useLocation();
+  const { state, search } = useLocation();
+  const shareSchedule = new URLSearchParams(search).get("schedule") === "share";
   const returnToDetails = page.mode === "edit" && state?.fromEventDetails === true;
   const showingDetails = page.mode === "view" || returnToDetails;
   const notify = useWorkspaceToast();
+  const [dayFilter, setDayFilter] = useState("");
+  const [showItinerary, setShowItinerary] = useState(false);
   const [view, setView] = useState<EventView>("upcoming");
   const [result, setResult] = useState<EventList>();
   const [error, setError] = useState("");
@@ -71,7 +76,7 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
   useEffect(() => {
     if (showingDetails) return;
     const controller = new AbortController();
-    apiRequest<EventList>(`${base}?state=${view}`, undefined, controller.signal)
+    apiRequest<EventList>(`${base}?state=${view}&includeTotal=true&includeRsvps=true`, undefined, controller.signal)
       .then((list) => { if (!controller.signal.aborted) setResult(list); })
       .catch((failure: unknown) => { if (!controller.signal.aborted) setError(authErrorMessage(failure)); });
     return () => controller.abort();
@@ -88,6 +93,7 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
 
   function refresh() {
     setError("");
+    setDayFilter("");
     setResult(undefined);
     setRevision((current) => current + 1);
   }
@@ -120,7 +126,7 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
     if (!result?.nextCursor || loadingMore) return;
     setLoadingMore(true);
     try {
-      const page = await apiRequest<EventList>(`${base}?state=${view}&cursor=${encodeURIComponent(result.nextCursor)}`);
+      const page = await apiRequest<EventList>(`${base}?state=${view}&includeTotal=true&includeRsvps=true&cursor=${encodeURIComponent(result.nextCursor)}`);
       setResult((current) => current === result
         ? { ...page, events: [...new Map([...current.events, ...page.events].map((event) => [event.id, event])).values()] }
         : current);
@@ -185,7 +191,7 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
     </>;
   }
 
-  const days = new Map<string, WeddingEvent[]>();
+  const days = new Map<string, EventList["events"]>();
   for (const event of result?.events ?? []) {
     const { date } = localEventTime(event.startsAt, wedding.timeZone);
     const group = days.get(date) ?? [];
@@ -193,24 +199,54 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
     days.set(date, group);
   }
 
+  const dateLabel = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
+  const total = result?.total ?? result?.events.length;
+  const shownDays = [...days.keys()];
+
+  function closeItinerary() {
+    setShowItinerary(false);
+    if (shareSchedule) navigate(base, { replace: true });
+  }
+
+  function scheduleText() {
+    return [...days].flatMap(([date, rows]) => rows.map((row) =>
+      `${eventDayLabel(date)} · ${row.name} · ${eventRange(row, wedding.timeZone)} · ${row.location.name}`)).join("\n");
+  }
+
   return (
-    <section className="events-workspace" aria-labelledby="events-heading">
-      <header className="events-heading">
-        <div>
-          <h1 id="events-heading">Events</h1>
-          <p>Organize ceremonies, venues, and schedules for {wedding.brideName} &amp; {wedding.groomName}’s wedding.</p>
+    <section className="events-workspace events-design events-live" aria-labelledby="events-heading">
+      <header className="events-design-hero">
+        <div className="events-design-hero-photo" aria-hidden="true" />
+        <div className="events-design-hero-content">
+          <div className="events-design-kicker"><span>Wedding celebrations</span>
+            {total !== undefined && <span>{total} {total === 1 ? "event" : "events"}{!result?.nextCursor && ` · ${days.size} ${days.size === 1 ? "day" : "days"}`}</span>}
+          </div>
+          <h1 id="events-heading">Ceremonies <i>&amp;</i> Celebrations</h1>
+          <p>Organize the ceremonies, venues, and celebrations for your wedding in {wedding.primaryLocation}.</p>
+          <div className="events-design-hero-actions">
+            <Link className="button button-secondary" to={`${base}/new`}><Icon name="add" /> Create event</Link>
+            <button className="button events-design-itinerary" type="button" onClick={() => setShowItinerary(true)}>
+              Preview guest itinerary <Icon name="open_in_new" />
+            </button>
+          </div>
         </div>
-        <Link className="button button-primary events-create" to={`${base}/new`}><Icon name="add" /> Create event</Link>
       </header>
-      {page.mode === "list" && <Link className="event-detail-back" to={`${base}?preview=design`}>Preview events redesign <Icon name="arrow_forward" /></Link>}
-      <div className="events-toolbar">
+      <div className="events-design-toolbar">
+        <div className="guest-tabs" role="group" aria-label="Filter events by day">
+          <button type="button" aria-pressed={!dayFilter} onClick={() => setDayFilter("")}>All events{total !== undefined && ` (${total})`}</button>
+          {shownDays.map((date, index) => <button key={date} type="button" aria-pressed={dayFilter === date}
+            onClick={() => setDayFilter(date)}>Day {index + 1} · {dateLabel.format(new Date(date))}</button>)}
+        </div>
+        <span className="events-zone"><Icon name="schedule" /> {eventZoneLabel(wedding.timeZone)}</span>
+      </div>
+      <div className="events-live-views">
         <div className="guest-tabs" role="group" aria-label="Event list view">
           {(["upcoming", "past"] as const).map((option) => <button key={option} type="button" aria-pressed={view === option}
-            onClick={() => { if (view !== option) { setResult(undefined); setError(""); setView(option); } }}>
+            onClick={() => { if (view !== option) { setDayFilter(""); setResult(undefined); setError(""); setView(option); } }}>
             {option === "upcoming" ? "Upcoming" : "Past"}
           </button>)}
         </div>
-        <span className="events-zone"><Icon name="schedule" /> Times in {eventZoneLabel(wedding.timeZone)}</span>
+        {page.mode === "list" && <Link className="event-detail-back" to={`${base}?preview=design`}>Sample events</Link>}
       </div>
 
       {error ? <div className="events-empty">
@@ -231,42 +267,57 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
         </div>
       ) : (
         <>
-          {[...days].map(([day, events]) => <section className="events-day" key={day} aria-labelledby={`event-day-${day}`}>
-            <header><h2 id={`event-day-${day}`}>{eventDayLabel(day)}</h2>
-              <span>{events.length} {events.length === 1 ? "event" : "events"}</span></header>
-            <ul className="events-day-list">
-              {events.map((row) => <li key={row.id} className="events-row">
-                <span className="events-row-time">{eventRange(row, wedding.timeZone)}</span>
-                <div className="events-row-description"><h3>{row.name}</h3><p><Icon name="location_on" /> {row.location.name}</p></div>
-                <div className="events-row-actions">
-                  <Link className="button button-secondary" to={`${base}/${row.id}`} aria-label={`View event: ${row.name}`}>View event</Link>
-                  <details onBlur={(focus) => { if (!focus.currentTarget.contains(focus.relatedTarget)) focus.currentTarget.open = false; }}
-                    onKeyDown={(key) => {
-                      if (key.key === "Escape") {
-                        key.currentTarget.open = false;
-                        key.currentTarget.querySelector("summary")?.focus();
-                      }
-                    }}>
-                    <summary aria-label={`Actions for ${row.name}`}><Icon name="more_vert" /></summary>
-                    <div className="events-menu">
-                      <Link to={`${base}/${row.id}/edit`} onClick={(click) => { click.currentTarget.closest("details")?.removeAttribute("open"); }}>Edit event</Link>
-                      {admin && <button type="button" onClick={(click) => {
-                        click.currentTarget.closest("details")?.removeAttribute("open");
-                        setDeleteError("");
-                        setDeleting(row);
-                      }}>Delete event</button>}
-                    </div>
-                  </details>
+          <ul className="events-live-list">
+            {[...days].flatMap(([date, rows], index) => dayFilter && date !== dayFilter ? [] : rows.map((row) => {
+              const counts = row.rsvpCounts;
+              const invited = counts ? Object.values(counts).reduce((sum, count) => sum + count, 0) : 0;
+              const attending = counts?.attending ?? 0;
+              const photo = eventPhoto(row);
+              const [month, day] = dateLabel.format(new Date(date)).split(" ");
+              return <li key={row.id} className="events-live-row">
+                <div className="events-live-date" data-featured={row.eventType === "ceremony"}><span>{month.toUpperCase()}</span><strong>{day}</strong></div>
+                <div className="events-live-thumb" aria-hidden="true"><div className="events-design-photo" data-photo={photo} /></div>
+                <div className="events-live-description">
+                  <div className="events-live-title"><h2>{row.name}</h2><span className="overview-tag" data-tone="neutral">Day {index + 1}</span></div>
+                  <p className="events-design-meta"><span><Icon name="schedule" /> {eventRange(row, wedding.timeZone)}</span><span><Icon name="location_on" /> {row.location.name}</span></p>
+                  {row.description && <p className="events-design-description">{row.description}</p>}
                 </div>
-              </li>)}
-            </ul>
-          </section>)}
+                <div className="events-live-rsvp">
+                  <span>{counts ? `${attending} / ${invited} RSVPs` : "RSVPs unavailable"}</span>
+                  <progress className="events-design-progress" data-tone={row.eventType === "ceremony" ? "burgundy" : "green"}
+                    aria-label={`${row.name} confirmed RSVPs`} value={attending} max={invited || 1} />
+                </div>
+                <div className="events-live-actions">
+                  <Link className="button button-primary" to={`${base}/${row.id}`}>View details</Link>
+                  <Link className="button button-secondary" to={`${base}/${row.id}/edit`}>Edit</Link>
+                  <Link className="button button-secondary" aria-label={`Guest list for ${row.name}`}
+                    to={`/weddings/${wedding.id}/guests?eventId=${row.id}`}><Icon name="group" /></Link>
+                </div>
+              </li>;
+            }))}
+          </ul>
           {result.nextCursor && <button className="button button-secondary" type="button" disabled={loadingMore} onClick={loadMore}>
             <LoadingAction pending={loadingMore}>Load more events</LoadingAction>
           </button>}
         </>
       )}
 
+      {(showItinerary || shareSchedule) && <EventDialog title={shareSchedule ? "Share schedule" : "Preview guest itinerary"}
+        subtitle={result?.nextCursor ? "Showing loaded events. Load more to include the remaining events." : "Schedule preview"}
+        busy={false} onClose={closeItinerary}>
+        <div className="events-design-dialog-body">
+          {days.size ? <p className="events-live-schedule">{scheduleText()}</p> : <p>No events to preview.</p>}
+        </div>
+        <footer className="event-dialog-actions">
+          <button type="button" className="button button-secondary" onClick={closeItinerary}>Close</button>
+          <button type="button" className="button button-primary" disabled={!days.size} onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(scheduleText());
+              notify({ tone: "success", message: "Schedule copied." });
+            } catch { notify({ tone: "error", message: "Couldn’t copy the schedule." }); }
+          }}>Copy schedule</button>
+        </footer>
+      </EventDialog>}
       {formDialog}
       {deleteDialog}
     </section>
