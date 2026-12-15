@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#faf7f2" />
     <meta name="description" content="Plan your wedding together with Make My Marriage." />
-    <title>Make My Marriage — Plan together. Celebrate fully.</title>
+    <title>Make My Marriage — Plan your wedding together</title>
+    <link rel="stylesheet" href="/src/client/features/landing/landing-startup.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -18,7 +19,56 @@
     />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="landing-startup" hidden>
+        <span class="landing-startup-status" role="status">Loading the Make My Marriage homepage</span>
+        <div aria-hidden="true">
+          <div class="landing-startup-header">
+            <div class="landing-startup-container landing-startup-header-inner">
+              <div class="landing-startup-brand"><i></i><div><i></i><i></i></div></div>
+              <div class="landing-startup-nav"><i></i><i></i><i></i><i></i></div>
+              <div class="landing-startup-header-actions"><i></i><i></i></div>
+              <i class="landing-startup-menu"></i>
+            </div>
+          </div>
+          <div class="landing-startup-hero">
+            <div class="landing-startup-container">
+              <div class="landing-startup-intro">
+                <i class="landing-startup-badge"></i>
+                <div class="landing-startup-title"><i></i><i></i><i></i></div>
+                <div class="landing-startup-copy"><i></i><i></i><i></i></div>
+                <div class="landing-startup-actions"><i></i><i></i></div>
+              </div>
+              <div class="landing-startup-preview">
+                <div class="landing-startup-browser"><i></i><i></i><i></i></div>
+                <div class="landing-startup-workspace">
+                  <div class="landing-startup-sidebar">
+                    <i></i><i></i>
+                    <div class="landing-startup-sidebar-links"><i></i><i></i><i></i><i></i><i></i></div>
+                  </div>
+                  <div class="landing-startup-main">
+                    <div class="landing-startup-topbar"><i></i><i></i></div>
+                    <div class="landing-startup-content">
+                      <div class="landing-startup-greeting"><i></i><i></i></div>
+                      <div class="landing-startup-stats"><i></i><i></i><i></i><i></i></div>
+                      <div class="landing-startup-panels">
+                        <div><i></i><div class="landing-startup-event-cards"><i></i><i></i><i></i></div></div>
+                        <div><i></i><i></i><i></i><i></i></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      if (window.location.pathname === "/") {
+        document.getElementById("landing-startup").hidden = false;
+      }
+    </script>
     <script type="module" src="/src/client/main.tsx"></script>
   </body>
 </html>
