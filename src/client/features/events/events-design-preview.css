@@ -101,7 +101,6 @@
   .events-design-hero-photo { opacity: .42; }
 }
 
-.events-live-views { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .events-live-list { display: grid; gap: 14px; }
 .events-live-row {
   display: grid;

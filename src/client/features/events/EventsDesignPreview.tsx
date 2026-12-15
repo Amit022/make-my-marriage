@@ -74,6 +74,7 @@ export default function EventsDesignPreview() {
           <div className="events-live-title"><h2>{event.name}</h2>
             <span className="overview-tag" data-tone={event.tone}>{event.attire}</span>
             <span className="overview-tag" data-tone="neutral">Day {event.day}</span>
+            <span className="overview-tag" data-tone="green">Upcoming</span>
           </div>
           <EventMetadata event={event} />
           <p className="events-design-description">{event.description}</p>

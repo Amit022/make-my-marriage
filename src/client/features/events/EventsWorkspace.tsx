@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import type { EventList, EventView, WeddingEvent, WeddingEventDetails } from "../../../shared/contracts/event.js";
+import type { EventList, WeddingEvent, WeddingEventDetails } from "../../../shared/contracts/event.js";
 import type { WeddingSummary } from "../../../shared/contracts/wedding.js";
 import { Icon } from "../../components/Icon.js";
 import { LoadingAction, LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
@@ -60,7 +60,6 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
   const notify = useWorkspaceToast();
   const [dayFilter, setDayFilter] = useState("");
   const [showItinerary, setShowItinerary] = useState(false);
-  const [view, setView] = useState<EventView>("upcoming");
   const [result, setResult] = useState<EventList>();
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
@@ -76,11 +75,11 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
   useEffect(() => {
     if (showingDetails) return;
     const controller = new AbortController();
-    apiRequest<EventList>(`${base}?state=${view}&includeTotal=true&includeRsvps=true`, undefined, controller.signal)
+    apiRequest<EventList>(`${base}?state=all&includeTotal=true&includeRsvps=true`, undefined, controller.signal)
       .then((list) => { if (!controller.signal.aborted) setResult(list); })
       .catch((failure: unknown) => { if (!controller.signal.aborted) setError(authErrorMessage(failure)); });
     return () => controller.abort();
-  }, [base, view, revision, showingDetails]);
+  }, [base, revision, showingDetails]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -115,8 +114,6 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
       close();
       return;
     }
-    const nextView = Date.parse(saved.endsAt ?? saved.startsAt) < Date.now() ? "past" : "upcoming";
-    setView(nextView);
     refresh();
     notify({ tone: "success", message: page.mode === "edit" ? "Event updated." : "Event created." });
     close();
@@ -126,7 +123,7 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
     if (!result?.nextCursor || loadingMore) return;
     setLoadingMore(true);
     try {
-      const page = await apiRequest<EventList>(`${base}?state=${view}&includeTotal=true&includeRsvps=true&cursor=${encodeURIComponent(result.nextCursor)}`);
+      const page = await apiRequest<EventList>(`${base}?state=all&includeTotal=true&includeRsvps=true&cursor=${encodeURIComponent(result.nextCursor)}`);
       setResult((current) => current === result
         ? { ...page, events: [...new Map([...current.events, ...page.events].map((event) => [event.id, event])).values()] }
         : current);
@@ -239,16 +236,6 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
         </div>
         <span className="events-zone"><Icon name="schedule" /> {eventZoneLabel(wedding.timeZone)}</span>
       </div>
-      <div className="events-live-views">
-        <div className="guest-tabs" role="group" aria-label="Event list view">
-          {(["upcoming", "past"] as const).map((option) => <button key={option} type="button" aria-pressed={view === option}
-            onClick={() => { if (view !== option) { setDayFilter(""); setResult(undefined); setError(""); setView(option); } }}>
-            {option === "upcoming" ? "Upcoming" : "Past"}
-          </button>)}
-        </div>
-        {page.mode === "list" && <Link className="event-detail-back" to={`${base}?preview=design`}>Sample events</Link>}
-      </div>
-
       {error ? <div className="events-empty">
         <p role="alert">Couldn’t load events. {error}</p>
         <button className="button button-secondary" type="button" onClick={refresh}>Try again</button>
@@ -261,9 +248,9 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
         </LoadingSkeleton>
       ) : days.size === 0 ? (
         <div className="events-empty"><Icon name="event" />
-          <h2>{view === "upcoming" ? "No upcoming events" : "No past events"}</h2>
-          <p>{view === "upcoming" ? "Add a ceremony, celebration, or any event on your wedding schedule." : "Past events will appear here once they’ve ended."}</p>
-          {view === "upcoming" && <Link className="button button-primary" to={`${base}/new`}>Create event</Link>}
+          <h2>No events yet</h2>
+          <p>Add a ceremony, celebration, or any event on your wedding schedule.</p>
+          <Link className="button button-primary" to={`${base}/new`}>Create event</Link>
         </div>
       ) : (
         <>
@@ -273,12 +260,16 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
               const invited = counts ? Object.values(counts).reduce((sum, count) => sum + count, 0) : 0;
               const attending = counts?.attending ?? 0;
               const photo = eventPhoto(row);
+              const isPast = Date.parse(row.endsAt ?? row.startsAt) < Date.now();
               const [month, day] = dateLabel.format(new Date(date)).split(" ");
               return <li key={row.id} className="events-live-row">
                 <div className="events-live-date" data-featured={row.eventType === "ceremony"}><span>{month.toUpperCase()}</span><strong>{day}</strong></div>
                 <div className="events-live-thumb" aria-hidden="true"><div className="events-design-photo" data-photo={photo} /></div>
                 <div className="events-live-description">
-                  <div className="events-live-title"><h2>{row.name}</h2><span className="overview-tag" data-tone="neutral">Day {index + 1}</span></div>
+                  <div className="events-live-title"><h2>{row.name}</h2>
+                    <span className="overview-tag" data-tone="neutral">Day {index + 1}</span>
+                    <span className="overview-tag" data-tone={isPast ? "neutral" : "green"}>{isPast ? "Past" : "Upcoming"}</span>
+                  </div>
                   <p className="events-design-meta"><span><Icon name="schedule" /> {eventRange(row, wedding.timeZone)}</span><span><Icon name="location_on" /> {row.location.name}</span></p>
                   {row.description && <p className="events-design-description">{row.description}</p>}
                 </div>
@@ -302,6 +293,9 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
         </>
       )}
 
+      {page.mode === "list" && <footer className="events-design-mode">
+        <Link className="event-detail-back" to={`${base}?preview=design`}>Sample events</Link>
+      </footer>}
       {(showItinerary || shareSchedule) && <EventDialog title={shareSchedule ? "Share schedule" : "Preview guest itinerary"}
         subtitle={result?.nextCursor ? "Showing loaded events. Load more to include the remaining events." : "Schedule preview"}
         busy={false} onClose={closeItinerary}>
