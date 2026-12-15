@@ -1027,12 +1027,20 @@
 .overview-coming-soon {
   display: grid;
   grid-template-rows: auto 1fr;
+  gap: clamp(16px, 2vw, 28px);
 }
 
 .overview-coming-soon-body {
   display: grid;
   place-items: center;
   padding-block: clamp(32px, 5vw, 64px);
+  padding-inline: clamp(14px, 3vw, 40px);
+  border: 1px solid var(--overview-line);
+  border-radius: 18px;
+  background-color: #f4efe7;
+  background-image: radial-gradient(circle, #a6907b38 .75px, transparent 1px),
+    radial-gradient(ellipse at center, #efe3e6 0%, transparent 74%);
+  background-size: 24px 24px, 100% 100%;
 }
 
 .overview-coming-soon-card {
@@ -1043,6 +1051,7 @@
   border: 1px solid var(--overview-line);
   border-radius: 24px;
   background: #fff;
+  box-shadow: 0 3px 5px #3b261421;
   text-align: center;
 }
 
