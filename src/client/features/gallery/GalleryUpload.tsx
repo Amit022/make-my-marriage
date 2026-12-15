@@ -30,9 +30,15 @@ export function GalleryUpload({ events, uploader, onAdd, onClose }: {
   const [notice, setNotice] = useState("");
   const picker = useRef<HTMLInputElement>(null);
   const active = useRef(true);
+  const previews = useRef(new Set<string>());
   useEffect(() => {
     active.current = true;
-    return () => { active.current = false; };
+    const urls = previews.current;
+    return () => {
+      active.current = false;
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+    };
   }, []);
 
   function enqueue(files: FileList) {
@@ -42,7 +48,9 @@ export function GalleryUpload({ events, uploader, onAdd, onClose }: {
     const additions = Array.from(files).slice(0, slots).map((file): QueueItem => {
       const error = !mimeTypes.includes(file.type) ? "Choose a JPEG, PNG, or WebP photo."
         : file.size === 0 || file.size > maxBytes ? "Choose a photo up to 25 MB." : undefined;
-      return { id: crypto.randomUUID(), file, error, state: error ? "failed" : "queued" };
+      const src = error ? undefined : URL.createObjectURL(file);
+      if (src) previews.current.add(src);
+      return { id: crypto.randomUUID(), file, error, src, state: error ? "failed" : "queued" };
     });
     setQueue((current) => [...current, ...additions]);
   }
@@ -56,11 +64,11 @@ export function GalleryUpload({ events, uploader, onAdd, onClose }: {
         try {
           bitmap = await createImageBitmap(item.file);
           if (!active.current) return;
-          const src = onAdd(item.file, eventId);
-          setQueue((current) => current.map((row) => row.id === item.id ? { ...row, src, state: "done" } : row));
+          onAdd(item.file, eventId);
+          setQueue((current) => current.map((row) => row.id === item.id ? { ...row, state: "done" } : row));
         } catch {
           if (!active.current) return;
-          setQueue((current) => current.map((row) => row.id === item.id ? { ...row, state: "failed", error: "Couldn’t open this photo.", src: undefined } : row));
+          setQueue((current) => current.map((row) => row.id === item.id ? { ...row, state: "failed", error: "Couldn’t open this photo." } : row));
         } finally {
           bitmap?.close();
         }
@@ -72,8 +80,10 @@ export function GalleryUpload({ events, uploader, onAdd, onClose }: {
 
   const pending = queue.filter((item) => item.state === "queued");
   const completed = queue.filter((item) => item.state === "done").length;
-  return <EventDialog title="Upload photos" subtitle={`Uploading as ${uploader} · Photos appear in this preview only.`}
+  const processing = queue.filter((item) => item.state === "processing").length;
+  return <EventDialog title="Upload photos" subtitle={`Uploading as ${uploader}`}
     className="gallery-upload-dialog" busy={busy} onClose={onClose}>
+    <div className="gallery-upload-context"><span>Preview</span> Photos appear in this gallery preview only.</div>
     <div className="gallery-upload-body">
       <label className="gallery-upload-event">Event (optional)
         <FormSelect value={eventId} disabled={busy || completed > 0} onChange={(event) => setEventId(event.target.value)}>
@@ -97,11 +107,14 @@ export function GalleryUpload({ events, uploader, onAdd, onClose }: {
       {notice && <p role="status">{notice}</p>}
       {queue.length > 0 && <>
         <div className="gallery-queue-count"><strong>Selected photos ({queue.length})</strong>
-          <span role="status">{completed} added · {pending.length} queued · {queue.filter((item) => item.state === "failed").length} failed</span>
+          <span role="status">{completed} uploaded · {processing} uploading · {pending.length} queued · {queue.filter((item) => item.state === "failed").length} failed</span>
         </div>
         <ul className="gallery-queue">
           {queue.map((item) => <li key={item.id} data-state={item.state}>
-            {item.src ? <img src={item.src} alt="" /> : <span className="gallery-queue-icon"><Icon name="image" /></span>}
+            <span className="gallery-queue-icon">
+              <Icon name="image" />
+              {item.src && <img src={item.src} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}
+            </span>
             <div><strong>{item.file.name}</strong>
               <p>{item.error || (item.state === "done" ? "Added to gallery" : item.state === "processing" ? "Preparing photo…" : "Waiting to upload…")}</p>
               {item.state === "processing" && <progress aria-label={`Preparing ${item.file.name}`} />}
@@ -109,7 +122,10 @@ export function GalleryUpload({ events, uploader, onAdd, onClose }: {
             {item.state === "failed" && <div className="gallery-queue-actions">
               {item.error === "Couldn’t open this photo." && <button type="button" className="button button-secondary" disabled={busy} onClick={() => void process([item])}>Retry</button>}
               <button type="button" className="button button-secondary" aria-label={`Remove ${item.file.name} from queue`} disabled={busy}
-                onClick={() => setQueue((current) => current.filter((row) => row.id !== item.id))}>Remove</button>
+                onClick={() => {
+                  if (item.src && previews.current.delete(item.src)) URL.revokeObjectURL(item.src);
+                  setQueue((current) => current.filter((row) => row.id !== item.id));
+                }}>Remove</button>
             </div>}
             {item.state === "done" && <span className="overview-tag" data-tone="green">Done</span>}
             {item.state === "queued" && <span className="overview-tag" data-tone="neutral">Queued</span>}

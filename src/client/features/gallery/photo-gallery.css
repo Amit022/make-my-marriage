@@ -78,3 +78,46 @@
   .gallery-attribution { padding: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .gallery-photo img { transition: none; } }
+
+.wedding-dialog.gallery-upload-dialog {
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 14px 28px #31241e26;
+}
+
+.gallery-upload-dialog .event-dialog-header { padding: 21px 25px 18px; gap: 12px; }
+.gallery-upload-dialog .event-dialog-header h2 { font: 600 21px/1.2 var(--font-heading); }
+.gallery-upload-dialog .event-dialog-header p { margin-top: 6px; font-size: 13px; }
+.gallery-upload-dialog .event-dialog-close {
+  width: 34px; height: 34px; flex: 0 0 34px; border: 0; background: transparent;
+}
+.gallery-upload-dialog .event-dialog-close .material-symbols-outlined { font-size: 17px; }
+.gallery-upload-dialog .event-dialog-close:is(:hover, :focus-visible) { background: #f4efe8; }
+.gallery-upload-context {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 9px 25px;
+  border-bottom: 1px solid #e1d8cc; background: #f4efe8; color: var(--ink-muted); font-size: 11px;
+}
+.gallery-upload-context span {
+  border-radius: 999px; padding: 3px 9px; background: var(--primary); color: white; font-weight: 500;
+}
+.gallery-upload-body { gap: 13px; padding: 21px 25px 16px; }
+.gallery-upload-event .form-select-control { min-height: 45px; }
+.gallery-drop-zone { min-height: 212px; align-content: center; gap: 6px; }
+.gallery-drop-icon { width: 44px; height: 44px; margin-bottom: 3px; border-radius: 50%; }
+.gallery-drop-icon .material-symbols-outlined { font-size: 20px; }
+.gallery-drop-zone .button { margin-top: 3px; min-height: 36px; padding-inline: 15px; font-size: 12px; }
+.gallery-queue-count { margin-bottom: -8px; }
+.gallery-queue li { grid-template-columns: 48px minmax(0, 1fr) auto; padding: 11px 12px; }
+.gallery-queue li[data-state="done"] p { color: #286247; }
+.gallery-queue-icon { position: relative; overflow: hidden; width: 48px; height: 48px; }
+.gallery-queue-icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gallery-upload-dialog .event-dialog-actions {
+  margin-inline: 25px; padding: 12px 0 23px; border-top: 1px solid #e1d8cc; background: white;
+}
+.gallery-upload-dialog .event-dialog-actions .button { min-height: 41px; padding-inline: 18px; font-size: 13px; }
+
+@media (max-width: 480px) {
+  .gallery-upload-dialog :is(.event-dialog-header, .gallery-upload-context, .gallery-upload-body) { padding-inline: 14px; }
+  .gallery-upload-dialog .event-dialog-actions { margin-inline: 14px; }
+  .gallery-drop-zone { min-height: 166px; }
+}
