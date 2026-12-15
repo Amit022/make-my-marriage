@@ -249,4 +249,11 @@
 .event-cue-copy strong { font-size: 13px; font-weight: 600; }
 .event-cue-copy > span { color: var(--ink-muted); font-size: 12px; }
 .event-cue-row > .overview-tag { justify-self: end; max-width: 78px; font-size: 11px; }
+.event-cue-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.event-cue-header .overview-tag { justify-self: end; white-space: nowrap; }
 .event-cue-card .event-details-card-footer { margin-top: auto; }

@@ -30,7 +30,10 @@ export function EventCues({ event, path, zone, onCount }: {
   }, [path, attempt, onCount]);
 
   return <section className="event-detail-card event-cue-card">
-    <header><h2>Run of show</h2>{cues && <span className="overview-tag" data-tone="rose">{cues.length} {cues.length === 1 ? "cue" : "cues"}</span>}</header>
+    <header className="event-cue-header">
+      <h2>Run of show</h2>
+      {cues && <span className="overview-tag" data-tone="rose">{cues.length} {cues.length === 1 ? "cue" : "cues"}</span>}
+    </header>
     <p>Key cues for {event.location.name}</p>
     {error ? <p role="alert">{error} <button type="button" className="overview-text-action" onClick={() => {
       setError("");
