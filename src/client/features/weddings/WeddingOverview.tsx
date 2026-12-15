@@ -1,3 +1,4 @@
+import { DashboardBrand } from "./DashboardBrand.js";
 import { ComingSoon, comingSoonPages, isComingSoonPage, type ComingSoonPage } from "./ComingSoon.js";
 import { PlannerInviteDialog } from "./PartnerInvite.js";
 import { EventForm } from "../events/EventForm.js";
@@ -239,7 +240,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   return (
     <div className={`overview-layout ${modern ? "overview-layout-modern" : "overview-layout-guests"}${taskPage ? " overview-layout-tasks" : ""}${organizersPage ? " overview-layout-organizers" : ""}${schedulePage ? " overview-layout-schedule" : ""}`}>
       <aside className="overview-sidebar">
-        <div className="overview-sidebar-heading"><Link to="/">Make My Marriage</Link></div>
+        <div className="overview-sidebar-heading"><Link to="/" className="dashboard-brand" aria-label="Make My Marriage home"><DashboardBrand /></Link></div>
         {modern && <section className="overview-wedding-card" aria-label="Wedding summary">
           <div><strong>{couple}</strong>{countdown && <span className="overview-tag" data-tone="rose">{countdown.replace(/ days? to go$/, "d left")}</span>}</div>
           <p>{sample ? "14–16 Nov 2027 · Udaipur" : `${formatWeddingDate(wedding.weddingDate)} · ${wedding.primaryLocation}`}</p>

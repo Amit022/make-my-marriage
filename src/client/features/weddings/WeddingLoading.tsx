@@ -1,3 +1,4 @@
+import { DashboardBrand } from "./DashboardBrand.js";
 import type { GuestPage } from "../guests/GuestWorkspace.js";
 import type { EventPage } from "../events/EventsWorkspace.js";
 import { OnboardingLayout } from "./OnboardingLayout.js";
@@ -23,7 +24,7 @@ export function WeddingWorkspaceSkeleton({ view }: { view: WorkspaceView }) {
     <LoadingSkeleton label="Opening your wedding workspace">
       <div className={`overview-layout overview-layout-modern overview-layout-${view === "vendor" ? "budget" : view}`}>
         <aside className="overview-sidebar">
-          <div className="overview-sidebar-heading"><span className="workspace-shimmer-brand">Make My Marriage</span></div>
+          <div className="overview-sidebar-heading"><div className="dashboard-brand"><DashboardBrand /></div></div>
           <div className="overview-wedding-card workspace-shimmer-lines">
             <SkeletonBlock width="68%" height={16} />
             <SkeletonBlock width="86%" height={12} />
