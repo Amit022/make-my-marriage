@@ -1,8 +1,11 @@
 import { LinkTaskDialog } from "../tasks/LinkTaskDialog.js";
 import { ExistingGuestDialog } from "./ExistingGuestDialog.js";
-import type { TaskOptions, WeddingTask } from "../../../shared/contracts/task.js";
+import { taskLabels, taskToday, type TaskList, type TaskOptions, type WeddingTask } from "../../../shared/contracts/task.js";
 import { TaskDialog } from "../tasks/TasksWorkspace.js";
 import { useEffect, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import { EventDialog } from "./EventsWorkspace.js";
+import { eventPhoto } from "./event-photos.js";
 import { Link } from "react-router-dom";
 import { eventStreamRequest, type WeddingEvent, type WeddingEventDetails } from "../../../shared/contracts/event.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
@@ -17,10 +20,12 @@ const streamChoices = [
 ] as const;
 type StreamChoice = (typeof streamChoices)[number][0];
 
-export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, onStreamSaved }: {
-  event: WeddingEventDetails; base: string; admin: boolean;
+export function EventDetailPage({ event, base, admin, titleSlot, actionsSlot, onDelete, onGuestAdded, onStreamSaved }: {
+  event: WeddingEventDetails; base: string; admin: boolean; titleSlot: HTMLElement | null; actionsSlot: HTMLElement | null;
   onDelete: () => void; onGuestAdded: () => void; onStreamSaved: (event: WeddingEvent) => void;
 }) {
+  const [previewNotes, setPreviewNotes] = useState(false);
+  const [openTasks, setOpenTasks] = useState<number>();
   const [guestSearch, setGuestSearch] = useState("");
   const [addingGuest, setAddingGuest] = useState<"existing" | "new" | null>(null);
   const showToast = useWorkspaceToast();
@@ -35,44 +40,53 @@ export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, on
   const guestPath = base.replace(/\/events$/, "/guests");
   const tasksPath = base.replace(/\/events$/, "/tasks");
   const eventQuery = `?eventId=${encodeURIComponent(event.id)}`;
+  const breadcrumb = <><Link className="button button-secondary" to={base}><Icon name="arrow_back" /> Events</Link>
+    <span aria-hidden="true">/</span><strong>{event.name}</strong></>;
+  const controls = <>
+    {admin && <button className="button button-secondary event-delete-action" type="button" onClick={onDelete}>
+      <Icon name="delete" /> Delete
+    </button>}
+    <Link to={`${base}/${event.id}/edit`} state={{ fromEventDetails: true }} className="button button-primary">
+      <Icon name="edit" /> Edit event
+    </Link>
+  </>;
+  const dateLabel = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(day));
+  const timeRange = `${time}${end ? ` – ${end}` : ""}${endDay && endDay !== day ? ` (${eventDayLabel(endDay)})` : ""} ${zone ?? ""}`.trim();
+
+  async function copySchedule() {
+    try {
+      await navigator.clipboard.writeText([event.name, eventDayLabel(day), timeRange, event.location.name, event.guestNotes].filter(Boolean).join("\n"));
+      showToast({ tone: "success", message: "Event schedule copied." });
+    } catch {
+      showToast({ tone: "error", message: "Couldn’t copy the event schedule." });
+    }
+  }
+
   return (
-    <article className="event-details" aria-labelledby="event-heading">
-      <Link className="event-detail-back" to={base}><Icon name="arrow_back" /> Back to events</Link>
-      <header className="event-detail-heading">
-        <div>
+    <article className="event-details event-details-modern" aria-labelledby="event-heading">
+      {titleSlot ? createPortal(breadcrumb, titleSlot) : <div className="overview-topbar-details">{breadcrumb}</div>}
+      {actionsSlot ? createPortal(controls, actionsSlot) : <div className="event-detail-topbar-actions">{controls}</div>}
+      <header className="events-design-hero event-details-hero">
+        <div className="event-details-hero-photo" aria-hidden="true"><div className="events-design-photo" data-photo={eventPhoto(event)} /></div>
+        <div className="events-design-hero-content">
+          <div className="events-design-kicker"><span>{dateLabel}</span><span>{counts.attending} / {invited} confirmed</span></div>
           <h1 id="event-heading">{event.name}</h1>
           <ul className="event-detail-meta">
             <li><Icon name="calendar_today" /> {eventDayLabel(day)}</li>
-            <li><Icon name="schedule" /> {time}{end && ` – ${end}`}{endDay && endDay !== day && ` (${eventDayLabel(endDay)})`} {zone}</li>
+            <li><Icon name="schedule" /> {timeRange}</li>
             <li><Icon name="location_on" /> {event.location.name}{event.location.address && ` · ${event.location.address}`}
-              {event.location.mapUrl && <a href={event.location.mapUrl} target="_blank" rel="noreferrer">Map</a>}
-            </li>
+              {event.location.mapUrl && <a href={event.location.mapUrl} target="_blank" rel="noreferrer">Map</a>}</li>
           </ul>
-        </div>
-        <div className="event-detail-controls">
-          <Link to={`${base}/${event.id}/edit`} state={{ fromEventDetails: true }} className="button button-primary">
-            <Icon name="edit" /> Edit event
-          </Link>
-          {admin && <button className="button button-secondary event-delete-action" type="button" onClick={onDelete}>
-            <Icon name="delete" /> Delete event
-          </button>}
+          <div className="events-design-hero-actions">
+            <Link className="button button-secondary" to={guestPath + eventQuery}><Icon name="group" /> View guest list</Link>
+            <button type="button" className="button events-design-itinerary" onClick={() => void copySchedule()}><Icon name="share" /> Share with guests</button>
+          </div>
         </div>
       </header>
 
-      <div className="event-detail-notes">
-        <section className="event-detail-card"><h2>Event description</h2><p>{event.description || "No description added."}</p></section>
-        <section className="event-detail-card event-note-card">
-          <header><h2>Guest-facing notes</h2><span>Shown to guests</span></header>
-          <p>{event.guestNotes || "No guest-facing notes added."}</p>
-        </section>
-      </div>
-
-      <section className="event-planning" aria-labelledby="event-plan-title">
-        <h2 id="event-plan-title">Plan this event</h2>
-        <div className="event-planning-grid">
-          <section className="event-detail-card">
-            <header>
-              <h3>Guests &amp; RSVPs</h3>
+      <div className="overview-stats event-details-stats">
+        <section className="overview-stat">
+          <div><span>Guests &amp; RSVPs</span>
               <details className="event-guest-options" onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
               }} onKeyDown={(event) => {
@@ -87,23 +101,42 @@ export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, on
                   <button type="button" onClick={() => { setGuestSearch(""); setAddingGuest("new"); }}><Icon name="person_add" /> Add new guest</button>
                 </div>
               </details>
-            </header>
-            <strong>{invited} invited</strong>
-            <p>{counts.attending} attending · {counts.no_response} awaiting · {counts.not_attending} declined{counts.maybe ? ` · ${counts.maybe} maybe` : ""}</p>
-            <Link to={guestPath + eventQuery}>Open By event <Icon name="arrow_forward" /></Link>
-          </section>
-          <EventTasksCard path={tasksPath} eventId={event.id} />
-          {([
-            ["Expenses", "account_balance_wallet"],
-            ["Day-of schedule", "schedule"],
-          ] as const).map(([title, icon]) => (
-            <section className="event-detail-card event-planning-unavailable" key={title}>
-              <header><h3>{title}</h3><Icon name={icon} /></header>
-              <p>Coming later</p>
-            </section>
-          ))}
-        </div>
-      </section>
+          </div>
+          <strong>{counts.attending} / {invited}</strong>
+          <p>{counts.no_response} awaiting · {counts.not_attending} declined{counts.maybe ? ` · ${counts.maybe} maybe` : ""}</p>
+        </section>
+        <EventStat label="Event tasks" icon="task_alt" value={openTasks === undefined ? "—" : `${openTasks} open`} detail="Checklist linked to this event" tone="red" />
+        <EventStat label="Event budget" icon="account_balance_wallet" value="—" detail="Budget tracking coming later" tone="neutral" />
+        <EventStat label="Run of show" icon="schedule" value="—" detail="Day-of schedule coming later" tone="rose" />
+      </div>
+
+      <div className="event-detail-notes">
+        <section className="event-detail-card">
+          <header><h2>About this celebration</h2><span className="overview-tag" data-tone="neutral">Planner notes</span></header>
+          <p>{event.description || "No description added."}</p>
+        </section>
+        <section className="event-detail-card event-note-card">
+          <header><h2>Guest-facing notes</h2><span className="overview-tag" data-tone="green">Shown on invite</span></header>
+          <p>{event.guestNotes || "No guest-facing notes added."}</p>
+          <footer className="event-details-card-footer">
+            <button type="button" className="overview-text-action" onClick={() => setPreviewNotes(true)}>Preview invite</button>
+          </footer>
+        </section>
+      </div>
+
+      <div className="event-detail-notes event-details-planning">
+        <section className="event-detail-card">
+          <header><h2>Run of show</h2></header>
+          <p>Key cues for {event.location.name}</p>
+          <p className="event-details-empty">Day-of schedule coming later.</p>
+          <footer className="event-details-card-footer">All times in {zone ?? event.timeZone}</footer>
+        </section>
+        <EventTasksCard path={tasksPath} eventId={event.id} eventName={event.name} timeZone={event.timeZone} onCount={setOpenTasks} />
+      </div>
+      {previewNotes && <EventDialog title={event.name} subtitle="Guest-facing event details" busy={false} onClose={() => setPreviewNotes(false)}>
+        <div className="event-detail-body"><p>{eventDayLabel(day)} · {timeRange}</p><p>{event.location.name}</p>
+          <p>{event.guestNotes || "No guest-facing notes added."}</p></div>
+      </EventDialog>}
       <StreamSettings key={event.id} event={event} path={`${base}/${event.id}/youtube-live`} onSaved={onStreamSaved} />
       {addingGuest === "existing" && <ExistingGuestDialog guestPath={guestPath} eventPath={`${base}/${event.id}`} eventId={event.id}
         eventName={event.name} onAddNew={(search) => { setGuestSearch(search); setAddingGuest("new"); }} onClose={() => setAddingGuest(null)} onSaved={({ added, removed }) => {
@@ -124,28 +157,41 @@ export function EventDetailPage({ event, base, admin, onDelete, onGuestAdded, on
   );
 }
 
-function EventTasksCard({ path, eventId }: { path: string; eventId: string }) {
+function EventStat({ label, icon, value, detail, tone }: { label: string; icon: string; value: string; detail: string; tone: string }) {
+  return <section className="overview-stat">
+    <div><span>{label}</span><span className="overview-tag" data-tone={tone}><Icon name={icon} /></span></div>
+    <strong>{value}</strong><p>{detail}</p>
+  </section>;
+}
+
+function EventTasksCard({ path, eventId, eventName, timeZone, onCount }: {
+  path: string; eventId: string; eventName: string; timeZone: string; onCount: (count: number) => void;
+}) {
   const [linking, setLinking] = useState(false);
   const [adding, setAdding] = useState(false);
   const [revision, setRevision] = useState(0);
   const [summary, setSummary] = useState<{ tasks: WeddingTask[]; total: number }>();
   const [failed, setFailed] = useState(false);
+  const [done, setDone] = useState<TaskList>();
+  const [busyTask, setBusyTask] = useState("");
+  const today = taskToday(timeZone);
   const [options, setOptions] = useState<TaskOptions>();
   const showToast = useWorkspaceToast();
   const eventQuery = `?eventId=${encodeURIComponent(eventId)}`;
 
   useEffect(() => {
     const controller = new AbortController();
-    apiRequest<{ tasks: WeddingTask[]; total: number }>(`${path}/due-next${eventQuery}`, undefined, controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) { setSummary(data); setFailed(false); }
-      })
+    Promise.all([
+      apiRequest<{ tasks: WeddingTask[]; total: number }>(`${path}/due-next${eventQuery}`, undefined, controller.signal),
+      apiRequest<TaskList>(`${path}${eventQuery}&status=done`, undefined, controller.signal),
+    ]).then(([data, completed]) => {
+      if (!controller.signal.aborted) { setSummary(data); setDone(completed); onCount(data.total); setFailed(false); }
+    })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, [path, eventQuery, revision]);
+  }, [path, eventQuery, revision, onCount]);
 
   useEffect(() => {
-    if (!adding) return;
     const controller = new AbortController();
     apiRequest<TaskOptions>(`${path}/options`, undefined, controller.signal)
       .then((data) => { if (!controller.signal.aborted) setOptions(data); })
@@ -153,12 +199,43 @@ function EventTasksCard({ path, eventId }: { path: string; eventId: string }) {
         if (!controller.signal.aborted) showToast({ tone: "error", message: "Couldn’t load owner and event options." });
       });
     return () => controller.abort();
-  }, [adding, path, showToast]);
+  }, [path, showToast]);
 
+  async function toggle(task: WeddingTask) {
+    if (busyTask) return;
+    setBusyTask(task.id);
+    try {
+      await apiRequest(`${path}/${task.id}`, { expectedRevision: task.revision, status: task.status === "done" ? "todo" : "done" }, undefined, "PATCH");
+    } catch (error) {
+      showToast({ tone: "error", message: authErrorMessage(error) });
+    } finally {
+      setBusyTask("");
+      setRevision((value) => value + 1);
+    }
+  }
+
+  const tasks = [...(summary?.tasks.slice(0, 3) ?? []), ...(done?.tasks.slice(0, 1) ?? [])];
   return <section className="event-detail-card">
-    <header>
-      <h3>Tasks</h3>
-      <details className="event-guest-options" onBlur={(event) => {
+    <header><h2>{eventName} tasks</h2><Link className="overview-text-action" to={path + eventQuery}>See all</Link></header>
+    <p>Checklist linked to this event</p>
+    {failed ? <p>Couldn’t load tasks. <button type="button" className="event-detail-back"
+      onClick={() => setRevision((value) => value + 1)}>Retry</button></p>
+      : !summary ? <LoadingSkeleton label="Loading event tasks"><SkeletonBlock width="65%" /></LoadingSkeleton>
+      : tasks.length ? <ul className="overview-rows overview-task-rows event-details-task-rows">{tasks.map((task) => {
+        const overdue = task.status !== "done" && task.dueDate && task.dueDate < today;
+        const owner = options?.owners.find(({ id }) => id === task.assigneeId)?.name;
+        const dueDate = task.dueDate && new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(task.dueDate));
+        return <li key={task.id}>
+          <input type="checkbox" className="overview-check" checked={task.status === "done"} disabled={Boolean(busyTask)}
+            aria-label={`${task.status === "done" ? "Reopen" : "Complete"} ${task.title}`} onChange={() => void toggle(task)} />
+          <div><h3>{task.status === "done" ? <s>{task.title}</s> : task.title}</h3>
+            <p>{[owner ?? (task.assigneeId ? "Assigned" : "Unassigned"), dueDate && `Due ${dueDate}`].filter(Boolean).join(" · ")}</p></div>
+          <span className="overview-tag" data-tone={overdue ? "red" : task.status === "done" ? "green" : "neutral"}>{overdue ? "Overdue" : taskLabels[task.status]}</span>
+        </li>;
+      })}</ul> : <p className="event-details-empty">Add a task to plan this event.</p>}
+    <footer className="event-details-card-footer">
+      <span>{summary && done ? `${summary.total} open · ${done.total} done` : ""}</span>
+      <details className="event-guest-options event-task-footer-menu" onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
       }} onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -166,20 +243,13 @@ function EventTasksCard({ path, eventId }: { path: string; eventId: string }) {
           event.currentTarget.querySelector("summary")?.focus();
         }
       }}>
-        <summary className="event-add-guest-icon event-add-task-icon" aria-label="Add task" title="Add task"><Icon name="add" /></summary>
+        <summary className="overview-text-action">+ Add task</summary>
         <div className="event-guest-options-items">
-          <button type="button" aria-haspopup="dialog" onClick={() => setLinking(true)}><Icon name="link" /> Link existing task</button>
-          <button type="button" aria-haspopup="dialog" onClick={() => setAdding(true)}><Icon name="add" /> Add new task</button>
+          <button type="button" onClick={() => setLinking(true)}><Icon name="link" /> Link existing task</button>
+          <button type="button" onClick={() => setAdding(true)}><Icon name="add" /> Add new task</button>
         </div>
       </details>
-    </header>
-    {failed ? <p>Couldn’t load tasks. <button type="button" className="event-detail-back"
-      onClick={() => setRevision((value) => value + 1)}>Retry</button></p>
-      : summary ? <>
-        <strong>{summary.total} open {summary.total === 1 ? "task" : "tasks"}</strong>
-        <p>{summary.tasks.length ? summary.tasks.slice(0, 3).map(({ title }) => title).join(", ") : "Add a task to plan this event."}</p>
-      </> : <LoadingSkeleton label="Loading event tasks"><SkeletonBlock width="65%" /></LoadingSkeleton>}
-    <Link to={path + eventQuery}>View tasks <Icon name="arrow_forward" /></Link>
+    </footer>
     {linking && <LinkTaskDialog path={path} eventId={eventId} onClose={() => setLinking(false)} onSaved={() => {
       setLinking(false);
       setRevision((value) => value + 1);

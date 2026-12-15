@@ -50,7 +50,9 @@ function eventRange(event: WeddingEvent, timeZone: string) {
   return startDay === endDay ? `${start} – ${end}` : `${start} – ${end} (${eventDayLabel(endDay)})`;
 }
 
-export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSummary; page: EventPage; admin: boolean }) {
+export function EventsWorkspace({ wedding, page, admin, titleSlot, actionsSlot }: {
+  wedding: WeddingSummary; page: EventPage; admin: boolean; titleSlot: HTMLElement | null; actionsSlot: HTMLElement | null;
+}) {
   const base = `/weddings/${wedding.id}/events`;
   const navigate = useNavigate();
   const { state, search } = useLocation();
@@ -177,7 +179,7 @@ export function EventsWorkspace({ wedding, page, admin }: { wedding: WeddingSumm
 
   if (showingDetails) {
     return <>
-      {event ? <EventDetailPage key={event.id} event={event} base={base} admin={admin}
+      {event ? <EventDetailPage key={event.id} event={event} base={base} admin={admin} titleSlot={titleSlot} actionsSlot={actionsSlot}
         onDelete={() => { setDeleteError(""); setDeleting(event); }}
         onGuestAdded={() => setRevision((value) => value + 1)}
         onStreamSaved={(saved) => setSelected((current) => current?.id === saved.id ? { ...current, ...saved, stream: saved.stream } : current)} />

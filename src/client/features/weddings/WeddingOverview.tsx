@@ -101,8 +101,10 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
 }) {
   const [partnerStatus, setPartnerStatus] = useState(wedding.partnerStatus);
   const [inviteKind, setInviteKind] = useState<"partner" | "organizer" | null>(null);
-  const { hash, pathname, search } = useLocation();
+  const { hash, pathname, search, state } = useLocation();
   const main = useRef<HTMLElement>(null);
+  const [eventTitleSlot, setEventTitleSlot] = useState<HTMLDivElement | null>(null);
+  const [eventActionsSlot, setEventActionsSlot] = useState<HTMLDivElement | null>(null);
   const [sampleDashboard, setSample] = useState(() => new URLSearchParams(search).get("preview") === "sample");
   const [dialog, setDialog] = useState<"event" | "task" | "guest-preview" | null>(null);
   const [eventBusy, setEventBusy] = useState(false);
@@ -123,7 +125,9 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const tasksPath = `${workspacePath}/tasks`;
   const eventsPath = `${workspacePath}/events`;
   const overview = !guestPage && !eventPage && !taskPage;
-  const eventListPage = eventPage?.mode === "list" || eventPage?.mode === "new";
+  const eventDetailLayout = eventPage?.mode === "view" || (eventPage?.mode === "edit" && state?.fromEventDetails === true);
+  const eventListPage = Boolean(eventPage && !eventDetailLayout);
+  const modern = overview || eventListPage || eventDetailLayout;
   const eventDesign = eventPage?.mode === "list" && new URLSearchParams(search).get("preview") === "design";
   const sample = eventDesign || (overview && sampleDashboard);
   const [eventList, setEventList] = useState<EventList>();
@@ -225,10 +229,10 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   </>;
 
   return (
-    <div className={`overview-layout ${overview || eventListPage ? "overview-layout-modern" : "overview-layout-guests"}`}>
+    <div className={`overview-layout ${modern ? "overview-layout-modern" : "overview-layout-guests"}`}>
       <aside className="overview-sidebar">
         <div className="overview-sidebar-heading"><Link to="/">Make My Marriage</Link></div>
-        {(overview || eventListPage) && <section className="overview-wedding-card" aria-label="Wedding summary">
+        {modern && <section className="overview-wedding-card" aria-label="Wedding summary">
           <div><strong>{couple}</strong>{countdown && <span className="overview-tag" data-tone="rose">{countdown.replace(/ days? to go$/, "d left")}</span>}</div>
           <p>{sample ? "14–16 Nov 2027 · Udaipur" : `${formatWeddingDate(wedding.weddingDate)} · ${wedding.primaryLocation}`}</p>
           {readiness !== undefined && <div className="overview-readiness" title={sample ? undefined : readinessLabel}>
@@ -264,16 +268,17 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
       </aside>
 
       <header className="overview-topbar">
-        <div className="overview-topbar-details">
+        {eventDetailLayout ? <div className="overview-topbar-details" ref={setEventTitleSlot} /> : <div className="overview-topbar-details">
           <strong>{couple}</strong>
           <span>{sample ? "Nov 14–16, 2027 · Udaipur" : <><time dateTime={wedding.weddingDate}>{formatWeddingDate(wedding.weddingDate)}</time> · {wedding.primaryLocation}</>}</span>
-        </div>
+        </div>}
         <div className="overview-topbar-actions">
           <div className="overview-admin-identity">
             <RoleBadge role={role} />
             <span className="overview-admin-name">{eventDesign ? "Ananya" : displayName}</span>
           </div>
           {!sample && settings}
+          {eventDetailLayout && <div className="event-detail-topbar-actions" ref={setEventActionsSlot} />}
           {eventDesign && <>
             <button type="button" className="button button-secondary overview-create" disabled title="Design preview"><Icon name="share" /> Share schedule</button>
             <button type="button" className="button button-primary overview-create" disabled title="Available in Live events"><Icon name="add" /> Create event</button>
@@ -292,7 +297,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             <EventsDesignPreview />
           </Suspense>
           <footer className="events-design-mode"><span>Design preview · Sample events</span><Link className="overview-text-action" to={eventsPath}>Live events</Link></footer>
-        </> : eventPage ? <EventsWorkspace wedding={wedding} page={eventPage} admin={role === "admin"} /> : guestPage ? <GuestWorkspace weddingId={wedding.id} page={guestPage} admin={role === "admin"} /> : <>
+        </> : eventPage ? <EventsWorkspace wedding={wedding} page={eventPage} admin={role === "admin"} titleSlot={eventTitleSlot} actionsSlot={eventActionsSlot} /> : guestPage ? <GuestWorkspace weddingId={wedding.id} page={guestPage} admin={role === "admin"} /> : <>
           <header className="overview-heading overview-hero">
             <div>
               <div className="overview-kicker">

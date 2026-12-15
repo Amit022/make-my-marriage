@@ -147,3 +147,79 @@
   .events-live-rsvp, .events-live-actions { grid-column: 1 / -1; }
   .events-live-rsvp { text-align: start; }
 }
+
+.event-detail-topbar-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.event-detail-topbar-actions .button,
+.overview-topbar-details > .button { min-height: 34px; gap: 5px; padding: 6px 12px; font-size: 12px; }
+.event-detail-topbar-actions .material-symbols-outlined,
+.overview-topbar-details > .button .material-symbols-outlined { font-size: 15px; }
+.event-details-modern { gap: clamp(14px, 1.75vw, 24px); }
+.event-details-hero-photo {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: 42%;
+  overflow: hidden;
+}
+.event-details-hero-photo .events-design-photo { height: 114%; transform: translateY(-12%); }
+.event-details-hero-photo .events-design-photo[data-photo="generic"] {
+  background: url("../weddings/onboarding-wedding.jpg") center 55% / cover no-repeat;
+  height: 100%;
+  transform: none;
+}
+.event-details-hero-photo::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #6d1b2c, #6d1b2c90 28%, transparent);
+  content: "";
+}
+.event-details-hero .events-design-hero-content { max-width: 72%; }
+.event-details-hero .event-detail-meta { color: #fff1f4; }
+.event-details-hero .event-detail-meta .material-symbols-outlined,
+.event-details-hero .event-detail-meta a { color: inherit; }
+.event-details-stats { gap: clamp(8px, 1vw, 15px); }
+.event-details-stats .overview-stat { min-height: 124px; align-content: space-between; }
+.event-details-stats .event-guest-options { flex-shrink: 0; }
+.event-details-modern .event-detail-notes { gap: clamp(12px, 1.65vw, 22px); }
+.event-details-modern .event-detail-card {
+  align-content: start;
+  padding: clamp(15px, 1.75vw, 24px);
+  border-radius: 22px;
+  box-shadow: 0 1px 2px #35211614;
+}
+.event-details-modern .event-detail-card h2 { font-size: clamp(16px, 1.5vw, 20px); }
+.event-details-modern .event-detail-notes:not(.event-details-planning) .event-detail-card { min-height: 178px; }
+.event-details-modern .event-details-planning .event-detail-card { min-height: 285px; }
+.event-details-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--overview-line);
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.event-details-modern .event-detail-card:has(> .event-details-card-footer) {
+  display: flex;
+  flex-direction: column;
+}
+.event-details-empty { padding-block: 12px; }
+.event-details-task-rows { padding-bottom: 10px; }
+.event-details-task-rows h3 { font-size: 13px; }
+.event-task-footer-menu > summary { list-style: none; cursor: pointer; }
+.event-task-footer-menu > summary::-webkit-details-marker { display: none; }
+.event-task-footer-menu .event-guest-options-items { inset-block: auto calc(100% + 6px); }
+
+@media (max-width: 660px) {
+  .event-details-hero .events-design-hero-content { max-width: none; }
+  .event-details-hero-photo { opacity: .5; }
+  .event-details-modern .event-details-planning .event-detail-card { min-height: 0; }
+}
+
+.overview-layout-modern .overview-topbar-details > span[aria-hidden="true"]::before { content: none; }
+.event-detail-topbar-actions .event-delete-action { border-color: #b42028; color: #b42028; }
+.event-detail-topbar-actions .event-delete-action:hover { background: #fbe9e8; }
+.event-details-modern .event-note-card header .overview-tag[data-tone="green"] { background: #e5efe9; color: #23513b; }
