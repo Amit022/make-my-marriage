@@ -10,6 +10,7 @@ export type CueRecord = {
   startsAt: Date;
   timeZone: string;
   notes: string;
+  tag?: EventCue["tag"];
   guestVisible: false;
   revision: number;
   createdBy: ObjectId;
@@ -31,5 +32,5 @@ export function getCueStore() {
 }
 
 export function serializeCue(cue: CueRecord): EventCue {
-  return { id: cue._id.toHexString(), title: cue.title, notes: cue.notes ?? "", startsAt: cue.startsAt.toISOString(), revision: cue.revision };
+  return { id: cue._id.toHexString(), title: cue.title, notes: cue.notes ?? "", tag: cue.tag ?? null, startsAt: cue.startsAt.toISOString(), revision: cue.revision };
 }

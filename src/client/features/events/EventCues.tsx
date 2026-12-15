@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { eventCueInput, type EventCue } from "../../../shared/contracts/event-cue.js";
+import { eventCueInput, eventCueTags, type EventCue } from "../../../shared/contracts/event-cue.js";
 import type { WeddingEvent } from "../../../shared/contracts/event.js";
+import { FormSelect } from "../../components/FormSelect.js";
 import { Icon } from "../../components/Icon.js";
 import { LoadingAction, LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
@@ -28,20 +29,23 @@ export function EventCues({ event, path, zone, onCount }: {
     return () => controller.abort();
   }, [path, attempt, onCount]);
 
-  return <section className="event-detail-card">
+  return <section className="event-detail-card event-cue-card">
     <header><h2>Run of show</h2>{cues && <span className="overview-tag" data-tone="rose">{cues.length} {cues.length === 1 ? "cue" : "cues"}</span>}</header>
     <p>Key cues for {event.location.name}</p>
     {error ? <p role="alert">{error} <button type="button" className="overview-text-action" onClick={() => {
       setError("");
       setAttempt((value) => value + 1);
     }}>Retry</button></p> : !cues ? <LoadingSkeleton label="Loading cues"><SkeletonBlock width="70%" /></LoadingSkeleton>
-      : cues.length ? <ul className="overview-rows event-cue-rows">{cues.map((cue) => {
+      : cues.length ? <ul className="event-cue-rows">{cues.map((cue) => {
         const cueDate = localEventTime(cue.startsAt, event.timeZone).date;
+        const tag = cue.tag && eventCueTags[cue.tag];
         return <li key={cue.id}>
-          <time dateTime={cue.startsAt}>{eventTimeLabel(cue.startsAt, event.timeZone)}
-            {cueDate !== eventDate && <small>{eventDayLabel(cueDate)}</small>}</time>
-          <div><h3>{cue.title}</h3>{cue.notes && <p>{cue.notes}</p>}</div>
-          <button type="button" className="event-add-guest-icon" aria-label={`Edit ${cue.title}`} onClick={() => setEditing(cue)}><Icon name="edit" /></button>
+          <button type="button" className="event-cue-row" aria-label={`Edit ${cue.title}`} onClick={() => setEditing(cue)}>
+            <time dateTime={cue.startsAt}>{eventTimeLabel(cue.startsAt, event.timeZone)}
+              {cueDate !== eventDate && <small>{eventDayLabel(cueDate)}</small>}</time>
+            <span className="event-cue-copy"><strong>{cue.title}</strong>{cue.notes && <span>{cue.notes}</span>}</span>
+            {tag && <span className="overview-tag" data-tone={tag.tone}>{tag.label}</span>}
+          </button>
         </li>;
       })}</ul> : <p className="event-details-empty">Add a cue to start planning the order of events.</p>}
     <footer className="event-details-card-footer"><span>All times in {zone}</span>
@@ -70,7 +74,7 @@ function CueDialog({ event, path, zone, cue, onClose, onSaved }: {
     const fields = new FormData(submit.currentTarget);
     const startsAt = eventInstant(String(fields.get("date")), String(fields.get("time")), event.timeZone);
     if (!startsAt) { setError("Choose a valid date and time in the event’s time zone."); return; }
-    const result = eventCueInput.safeParse({ title: fields.get("title"), notes: fields.get("notes"), startsAt });
+    const result = eventCueInput.safeParse({ title: fields.get("title"), notes: fields.get("notes"), tag: fields.get("tag") || null, startsAt });
     if (!result.success) { setError(result.error.issues[0].message); return; }
     setPending(true);
     setError("");
@@ -98,6 +102,12 @@ function CueDialog({ event, path, zone, cue, onClose, onSaved }: {
         <p className="event-cue-timezone"><Icon name="schedule" /> {zone}</p>
         <label><span className="task-label">Notes <small>Optional</small></span>
           <textarea name="notes" maxLength={1000} defaultValue={cue?.notes} placeholder="e.g. Courtyard bar opens · String quartet" />
+        </label>
+        <label><span className="task-label">Tag <small>Optional</small></span>
+          <FormSelect name="tag" defaultValue={cue?.tag ?? ""}>
+            <option value="">No tag</option>
+            {Object.entries(eventCueTags).map(([id, tag]) => <option key={id} value={id}>{tag.label}</option>)}
+          </FormSelect>
         </label>
         {error && <p role="alert" className="wedding-field-error">{error}</p>}
       </fieldset>
