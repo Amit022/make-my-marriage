@@ -1,3 +1,4 @@
+import { galleryRouter } from "./modules/gallery/routes.js";
 import { join } from "node:path";
 import express, { type ErrorRequestHandler, type Express } from "express";
 import { MongoServerError } from "mongodb";
@@ -11,6 +12,7 @@ export function configureApp(app: Express) {
   app.use(express.json({ limit: "64kb" }));
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/health", healthRouter);
+  app.use("/api/v1/gallery", galleryRouter);
   app.use("/api/v1/guest/rsvp", guestRsvpRouter);
   app.use("/api/v1/weddings", weddingRouter);
 

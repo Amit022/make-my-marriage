@@ -306,7 +306,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
 
       <main ref={main} className="overview-main" id="wedding-overview" tabIndex={0} aria-label="Wedding workspace content">
         {galleryPage ? (
-          <PhotoGallery weddingName={wedding.displayName} uploader={displayName} timeZone={wedding.timeZone}
+          <PhotoGallery key={galleryGuestPreview ? "sample" : wedding.id} scope={galleryGuestPreview ? undefined : wedding.id} weddingName={wedding.displayName} uploader={displayName} timeZone={wedding.timeZone}
             guest={galleryGuestPreview} canRemove={role === "admin" && !galleryGuestPreview} />
         ) : comingSoonPage ? <ComingSoon page={comingSoonPage} /> : schedulePage ? <Suspense fallback={<WorkspaceContentSkeleton view="schedule" />}>
           <ScheduleWorkspace key={wedding.id} wedding={wedding} />

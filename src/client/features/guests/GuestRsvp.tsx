@@ -121,7 +121,7 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
     );
     return (
       <WeddingInvitation invitation={invitation} guestName={view.guestName} details={page && showPhotos ? (
-        <div className="guest-photo-gallery"><PhotoGallery weddingName={page.weddingName} uploader={page.guestName}
+        <div className="guest-photo-gallery"><PhotoGallery scope="guest" token={token} weddingName={page.weddingName} uploader={page.guestName}
           timeZone={page.events[0]?.timeZone ?? "Asia/Kolkata"} guest weddingEvents={page.events} /></div>
       ) : details}>
         <h2 id="invitation-response-heading">

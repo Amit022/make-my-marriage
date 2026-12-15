@@ -50,7 +50,20 @@ Create a private **Standard** bucket in Cloudflare R2 and issue an **Object Read
 
 Run `npm run gallery:check-r2` to verify that the credentials can list the selected bucket. The check leaves objects untouched. The endpoint currently uses Cloudflare’s default jurisdiction.
 
-The app currently shows a browser-local gallery preview. When the upload API is connected, keep the bucket private and configure CORS for the exact app origins and methods used by the signed upload and read flows. The future upload API must enforce the agreed 9 GB app-wide cap before issuing upload URLs.
+The shared gallery requires the four R2 settings in Vercel Production. For direct photo uploads, add this CORS policy to the private bucket under **Settings → CORS Policy**, merging with any existing entries. Use the actual browser origin if the deployment uses a different domain.
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://make-my-marriage-nine-phi.vercel.app", "http://127.0.0.1:5173"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["Content-Type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+The gallery reserves capacity in MongoDB before issuing a signed upload URL. The 9 GB shared limit and 1 GB per-wedding limit count pending uploads and reserve room for derived images. Use a dedicated bucket for gallery storage so app-managed usage reflects what the bucket holds. The storage cap is separate from Cloudflare request billing.
 
 ## Source layout
 

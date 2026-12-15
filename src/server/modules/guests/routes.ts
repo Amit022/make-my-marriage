@@ -490,7 +490,7 @@ guestRsvpRouter.use(async (req, res, next) => {
   next();
 });
 
-async function readRsvpGrant(token: string, res: Response) {
+export async function readRsvpGrant(token: string, res: Response) {
   const limit = await consumeRateLimit("guest-rsvp:link", token, 90);
   if (!limit.allowed) {
     res.setHeader("Retry-After", String(limit.retryAfter));

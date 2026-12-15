@@ -10,6 +10,7 @@ type QueueItem = {
   file: File;
   state: "queued" | "processing" | "done" | "failed";
   error?: string;
+  retryable?: boolean;
   src?: string;
 };
 
@@ -17,10 +18,11 @@ const mimeTypes = ["image/jpeg", "image/png", "image/webp"];
 const maxBytes = 25_000_000;
 const maxBatch = 12;
 
-export function GalleryUpload({ events, uploader, onAdd, onClose }: {
+export function GalleryUpload({ events, uploader, onAdd, onClose, shared = false }: {
+  shared?: boolean;
   events: GalleryEvent[];
   uploader: string;
-  onAdd: (file: File, eventId: string) => string;
+  onAdd: (file: File, eventId: string) => string | Promise<string>;
   onClose: () => void;
 }) {
   const [eventId, setEventId] = useState("");
@@ -64,7 +66,11 @@ export function GalleryUpload({ events, uploader, onAdd, onClose }: {
         try {
           bitmap = await createImageBitmap(item.file);
           if (!active.current) return;
-          onAdd(item.file, eventId);
+          try { await onAdd(item.file, eventId); } catch (error) {
+            if (active.current) setQueue((current) => current.map((row) => row.id === item.id ? { ...row, state: "failed", retryable: true, error: error instanceof Error ? error.message : "Upload failed." } : row));
+            continue;
+          }
+          if (!active.current) return;
           setQueue((current) => current.map((row) => row.id === item.id ? { ...row, state: "done" } : row));
         } catch {
           if (!active.current) return;
@@ -83,7 +89,7 @@ export function GalleryUpload({ events, uploader, onAdd, onClose }: {
   const processing = queue.filter((item) => item.state === "processing").length;
   return <EventDialog title="Upload photos" subtitle={`Uploading as ${uploader}`}
     className="gallery-upload-dialog" busy={busy} onClose={onClose}>
-    <div className="gallery-upload-context"><span>Preview</span> Photos appear in this gallery preview only.</div>
+    {!shared && <div className="gallery-upload-context"><span>Preview</span> Photos appear in this gallery preview only.</div>}
     <div className="gallery-upload-body">
       <label className="gallery-upload-event">Event (optional)
         <FormSelect value={eventId} disabled={busy || completed > 0} onChange={(event) => setEventId(event.target.value)}>
@@ -116,11 +122,11 @@ export function GalleryUpload({ events, uploader, onAdd, onClose }: {
               {item.src && <img src={item.src} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}
             </span>
             <div><strong>{item.file.name}</strong>
-              <p>{item.error || (item.state === "done" ? "Added to gallery" : item.state === "processing" ? "Preparing photo…" : "Waiting to upload…")}</p>
+              <p>{item.error || (item.state === "done" ? "Added to gallery" : item.state === "processing" ? (shared ? "Uploading photo…" : "Preparing photo…") : "Waiting to upload…")}</p>
               {item.state === "processing" && <progress aria-label={`Preparing ${item.file.name}`} />}
             </div>
             {item.state === "failed" && <div className="gallery-queue-actions">
-              {item.error === "Couldn’t open this photo." && <button type="button" className="button button-secondary" disabled={busy} onClick={() => void process([item])}>Retry</button>}
+              {item.retryable || item.error === "Couldn’t open this photo." && <button type="button" className="button button-secondary" disabled={busy} onClick={() => void process([item])}>Retry</button>}
               <button type="button" className="button button-secondary" aria-label={`Remove ${item.file.name} from queue`} disabled={busy}
                 onClick={() => {
                   if (item.src && previews.current.delete(item.src)) URL.revokeObjectURL(item.src);
