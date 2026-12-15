@@ -326,6 +326,8 @@ Whether `maybe`, party size, and response notes are enabled is a product decisio
 
 Indexes: `{ weddingId: 1, archivedAt: 1, category: 1, name: 1 }`.
 
+The Budget & Vendors workspace stores the related event ID, installments, and recorded payments on the vendor. Appends use a revision check so concurrent writes cannot exceed the agreed balance. The target is stored in `weddingBudgetTargets`, keyed by wedding ID.
+
 ### 4.13 `budgetItems`
 
 Planned estimates and budget categories.

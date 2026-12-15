@@ -284,7 +284,11 @@ Responses: `attending`, `not_attending`; `maybe` and party-size fields remain pr
 
 ## 7. Budget, vendors, expenses, and payments
 
-### Vendors
+### Budget workspace
+
+The planner-only workspace uses `GET /weddings/:weddingId/budget` to read the target, vendors, installments, payments, and available events. Use `PUT /weddings/:weddingId/budget/target` to set the wedding cap. Vendor creates and edits use `POST /weddings/:weddingId/vendors` and `PATCH /weddings/:weddingId/vendors/:vendorId`. Use `POST /weddings/:weddingId/vendors/:vendorId/installments` to schedule an installment and `POST /weddings/:weddingId/vendors/:vendorId/payments` to record an external payment with a retry-safe request ID. Amounts are integer minor units in the wedding currency.
+
+### Proposed additional vendor endpoints
 
 - `GET /weddings/:weddingId/vendors` — member read; filters/search/pagination.
 - `POST /weddings/:weddingId/vendors` — admin/organizer; name, category, contact, agreed amount/currency, notes.

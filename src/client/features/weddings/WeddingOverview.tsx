@@ -19,6 +19,7 @@ import type { WeddingMembership, WeddingSummary } from "../../../shared/contract
 import { formatWeddingDate } from "./WeddingOnboarding.js";
 import "./wedding-overview.css";
 
+const BudgetWorkspace = lazy(() => import("../budget/BudgetWorkspace.js"));
 const EventsDesignPreview = lazy(() => import("../events/EventsDesignPreview.js"));
 
 const navigation = [
@@ -97,8 +98,8 @@ function Panel({ id, title, subtitle, action, actionPath, summary, footerAction,
   );
 }
 
-export function WeddingOverview({ wedding, settings, displayName, guestPage, eventPage, taskPage, role }: {
-  wedding: WeddingSummary; settings: ReactNode; displayName: string; guestPage?: GuestPage; eventPage?: EventPage; taskPage?: boolean; role: WeddingMembership["role"];
+export function WeddingOverview({ wedding, settings, displayName, guestPage, eventPage, taskPage, budgetPage, role }: {
+  wedding: WeddingSummary; settings: ReactNode; displayName: string; guestPage?: GuestPage; eventPage?: EventPage; taskPage?: boolean; budgetPage?: boolean; role: WeddingMembership["role"];
 }) {
   const [partnerStatus, setPartnerStatus] = useState(wedding.partnerStatus);
   const [inviteKind, setInviteKind] = useState<"partner" | "organizer" | null>(null);
@@ -122,13 +123,14 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
     }
   }, [pathname, hash]);
   const workspacePath = `/weddings/${encodeURIComponent(wedding.id)}`;
+  const budgetPath = `${workspacePath}/budget`;
   const guestsPath = `${workspacePath}/guests`;
   const tasksPath = `${workspacePath}/tasks`;
   const eventsPath = `${workspacePath}/events`;
-  const overview = !guestPage && !eventPage && !taskPage;
+  const overview = !guestPage && !eventPage && !taskPage && !budgetPage;
   const eventDetailLayout = eventPage?.mode === "view" || (eventPage?.mode === "edit" && state?.fromEventDetails === true);
   const eventListPage = Boolean(eventPage && !eventDetailLayout);
-  const modern = overview || eventListPage || eventDetailLayout || taskPage || guestPage;
+  const modern = overview || eventListPage || eventDetailLayout || taskPage || guestPage || budgetPage;
   const eventDesign = eventPage?.mode === "list" && new URLSearchParams(search).get("preview") === "design";
   const sample = eventDesign || (overview && sampleDashboard);
   const [eventList, setEventList] = useState<EventList>();
@@ -139,7 +141,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const [taskCount, setTaskCount] = useState<number>();
   const [overdueCount, setOverdueCount] = useState<number>();
   useEffect(() => {
-    if (!overview && !taskPage && !guestPage) return;
+    if (!overview && !taskPage && !guestPage && !budgetPage) return;
     const controller = new AbortController();
     setEventLoadFailed(false);
     setRsvpFailed(false);
@@ -162,7 +164,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
         }
       });
     return () => controller.abort();
-  }, [overview, taskPage, guestPage, eventsPath, eventRevision]);
+  }, [overview, taskPage, guestPage, budgetPage, eventsPath, eventRevision]);
   useEffect(() => {
     if (!overview) return;
     const controller = new AbortController();
@@ -247,13 +249,13 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             <span className="overview-nav-label">{group}</span>
             {items.map(([icon, label, id]) => {
               if (label === "Organizers" && role !== "admin") return null;
-              const active = taskPage ? id === "tasks" : eventPage ? id === "events" : guestPage ? id === "guests" : id === "wedding-overview";
+              const active = budgetPage ? id === "budget" : taskPage ? id === "tasks" : eventPage ? id === "events" : guestPage ? id === "guests" : id === "wedding-overview";
               const badge = sample ? sampleNavBadges[label] : id === "events" ? eventCount : id === "tasks" && taskCount !== undefined ? `${taskCount} open`
                 : id === "guests" && guestSummary ? `${guestSummary.confirmed}/${guestSummary.invited}`
                 : id === "guests" && invites ? `${attending}/${invites}` : label === "Organizers" ? "Admin" : undefined;
               const content = <><Icon name={icon} /> {label}{badge !== undefined && <small data-section={id || label}>{badge}</small>}</>;
               const href = id === "guests" ? guestsPath : id === "events" ? eventsPath : id === "tasks" ? tasksPath
-                : role !== "admin" ? undefined : id === "wedding-overview" ? workspacePath : id === "budget" ? `${workspacePath}#budget` : undefined;
+                : id === "budget" ? budgetPath : role === "admin" && id === "wedding-overview" ? workspacePath : undefined;
               return href ? <Link key={label} to={href} aria-current={active ? "page" : undefined}
                 className={active ? "overview-nav-current" : undefined}>{content}</Link>
                 : <span key={label} className="overview-nav-soon">{content}</span>;
@@ -295,7 +297,9 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
       </header>
 
       <main ref={main} className="overview-main" id="wedding-overview" tabIndex={0} aria-label="Wedding workspace content">
-        {taskPage ? <TasksWorkspace key={wedding.id} wedding={wedding} onOpenCount={setTaskCount} /> : eventDesign ? <>
+        {budgetPage ? <Suspense fallback={<LoadingSkeleton label="Loading budget and vendors"><SkeletonBlock width="100%" height={230} /></LoadingSkeleton>}>
+          <BudgetWorkspace key={wedding.id} wedding={wedding} />
+        </Suspense> : taskPage ? <TasksWorkspace key={wedding.id} wedding={wedding} onOpenCount={setTaskCount} /> : eventDesign ? <>
           <Suspense fallback={<LoadingSkeleton label="Loading event design preview"><SkeletonBlock width="100%" height={210} /></LoadingSkeleton>}>
             <EventsDesignPreview />
           </Suspense>
@@ -389,7 +393,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             </Panel> : <UpcomingTasks path={tasksPath} timeZone={wedding.timeZone} options={taskOptions} revision={taskRevision}
               onCount={setTaskCount} onChange={() => setTaskRevision((revision) => revision + 1)} onAdd={openTask} />}
 
-            <Panel id="budget" title="Budget snapshot" subtitle="Agreed vendor costs and payments" action="Budget & vendors"
+            <Panel id="budget" title="Budget snapshot" subtitle="Agreed vendor costs and payments" action="Budget & vendors" actionPath={budgetPath}
               summary={sample ? "58% of agreed budget paid" : `Wedding currency: ${wedding.currency}`} footerAction="+ Add expense">
               {sample ? (
                 <>

@@ -10,6 +10,7 @@ import { isDuplicateKey } from "../auth/store.js";
 import { eventRouter } from "../events/routes.js";
 import { organizerRouter } from "./organizer.js";
 import { partnerRouter } from "./partner.js";
+import { budgetRouter } from "../budget/routes.js";
 import { taskRouter } from "../tasks/routes.js";
 import { guestRouter } from "../guests/routes.js";
 import { getWeddingStore, weddingSummary } from "./store.js";
@@ -26,6 +27,7 @@ weddingRouter.use(organizerRouter);
 weddingRouter.use(guestRouter);
 weddingRouter.use(eventRouter);
 weddingRouter.use(taskRouter);
+weddingRouter.use(budgetRouter);
 
 weddingRouter.post("/", async (req, res) => {
   const user = await resolvePlanner(req);
