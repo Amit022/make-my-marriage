@@ -1,6 +1,6 @@
 # Make My Marriage
 
-Responsive wedding-planning application scaffold. The application is a TypeScript modular monolith with a React client and an Express API, deployed together as one Vercel project. MongoDB Atlas is the application database; Amazon S3 is reserved for photo files.
+Responsive wedding-planning application scaffold. The application is a TypeScript modular monolith with a React client and an Express API, deployed together as one Vercel project. MongoDB Atlas is the application database; Cloudflare R2 is the planned private object store for wedding photos.
 
 ## Project documentation
 
@@ -42,13 +42,21 @@ For local SMTP testing, configure SMTP and the invitation secret. `npm run dev` 
 
 Connect the repository root as one Vercel project. Vercel detects the Express entry point at `src/index.ts`; the build writes the React app and its assets to `public/`. Vercel serves those static files and routes dynamic requests to the Express Function. Express handles `/api/v1/*` and returns the client entry page for other browser page routes. API responses are marked `no-store`.
 
-The Function is request-based and keeps no authoritative state in process memory. MongoDB stores planner accounts, sessions, authentication rate limits, and queued password-reset requests. Run `npm run auth:reset-worker` as a separate persistent Node.js process with the repository dependencies installed and the same database, SMTP settings, and HTTPS `APP_BASE_URL` as the API. Set the same database and SMTP variables in Vercel with an HTTPS `APP_BASE_URL` for the deployed browser origin. Photo bytes will upload directly from the browser to S3 after the API grants a short-lived, object-specific URL; they must not pass through the Function.
+The Function is request-based and keeps no authoritative state in process memory. MongoDB stores planner accounts, sessions, authentication rate limits, and queued password-reset requests. Run `npm run auth:reset-worker` as a separate persistent Node.js process with the repository dependencies installed and the same database, SMTP settings, and HTTPS `APP_BASE_URL` as the API. Set the same database and SMTP variables in Vercel with an HTTPS `APP_BASE_URL` for the deployed browser origin.
+
+## Private R2 gallery setup
+
+Create a private **Standard** bucket in Cloudflare R2 and issue an **Object Read & Write** credential scoped to that bucket. Set `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY` in local `.env`. Use server-side environment variables for each deployed environment and separate buckets and credentials for UAT and production.
+
+Run `npm run gallery:check-r2` to verify that the credentials can list the selected bucket. The check leaves objects untouched. The endpoint currently uses Cloudflare’s default jurisdiction.
+
+The app currently shows a browser-local gallery preview. When the upload API is connected, keep the bucket private and configure CORS for the exact app origins and methods used by the signed upload and read flows. The future upload API must enforce the agreed 9 GB app-wide cap before issuing upload URLs.
 
 ## Source layout
 
 - `src/client/` — React application, page features, components, and browser helpers.
 - `src/server/modules/` — business capabilities; each module owns its routes, services, validation, and persistence interface.
-- `src/server/infrastructure/` — external adapters such as MongoDB, S3, identity, and email.
+- `src/server/infrastructure/` — external adapters such as MongoDB and Cloudflare R2.
 - `src/shared/contracts/` — client-safe API request and response contracts.
 
 Keep role and wedding authorization in server modules. Event creation, organizer invitations, and guest workflows are future work.

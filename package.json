@@ -14,9 +14,11 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "auth:reset-worker": "tsx src/server/password-reset-worker.ts",
-    "guests:invite-worker": "tsx src/server/guest-invite-worker.ts"
+    "guests:invite-worker": "tsx src/server/guest-invite-worker.ts",
+    "gallery:check-r2": "node --import tsx src/server/check-r2.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1190.0",
     "express": "^5.3.0",
     "mongodb": "^7.10.0",
     "nodemailer": "^10.6.6",
