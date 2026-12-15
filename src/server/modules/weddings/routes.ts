@@ -18,6 +18,7 @@ import { getWeddingStore, weddingSummary } from "./store.js";
 const onboardingRequest = z.object({
   wedding: createWeddingRequest,
   firstEvent: eventDetailsRequest.nullable(),
+  creatorSide: z.enum(["bride", "groom"]).optional(),
 }).strict().refine(({ wedding, firstEvent }) => !firstEvent || firstEvent.timeZone === wedding.timeZone);
 
 export const weddingRouter = Router();
@@ -52,6 +53,7 @@ weddingRouter.post("/", async (req, res) => {
 
       const now = new Date();
       const document = { ...input, _id: new ObjectId(), createdBy: user._id, createdAt: now, updatedAt: now,
+        ...(onboarding.success && onboarding.data.creatorSide && { creatorSide: onboarding.data.creatorSide }),
         ...(!onboarding.success && { onboardingPending: true }) };
       await weddings.insertOne(document, { session: transaction });
       await memberships.insertOne({

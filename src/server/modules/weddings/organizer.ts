@@ -103,17 +103,6 @@ organizerRouter.post("/organizer-invite/accept", async (req, res) => {
 });
 
 
-organizerRouter.patch("/:weddingId/members/couple-side", async (req, res) => {
-  const context = await coupleAdmin(req, res);
-  if (!context) return;
-  const input = z.object({ creatorSide: z.enum(["bride", "groom"]) }).strict().safeParse(req.body);
-  if (!input.success) return fail(res, 400, "VALIDATION_ERROR", "Choose Bride or Groom.");
-  const { weddings } = await getWeddingStore();
-  const saved = await weddings.updateOne({ _id: context.weddingId }, { $set: input.data });
-  if (!saved.matchedCount) return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
-  res.json(input.data);
-});
-
 organizerRouter.get("/:weddingId/members", async (req, res) => {
   const context = await coupleAdmin(req, res);
   if (!context) return;

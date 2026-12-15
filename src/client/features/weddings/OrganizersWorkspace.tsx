@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { OrganizerRoster, PendingOrganizerInvite, PlanningMember } from "../../../shared/contracts/organizer.js";
-import { FormSelect } from "../../components/FormSelect.js";
 import { Icon } from "../../components/Icon.js";
 import { LoadingAction, LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
@@ -46,22 +45,13 @@ export default function OrganizersWorkspace({ weddingId, timeZone, brideName, gr
   const [actionError, setActionError] = useState("");
   const notify = useWorkspaceToast();
   const date = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone });
-  const [savingSide, setSavingSide] = useState(false);
   const admins = roster?.members.filter(({ role }) => role === "admin") ?? [];
   const creator = admins.find(({ id }) => id === roster?.creatorId);
   const names = isPreview ? { bride: "Ananya Sharma", groom: "Rohan Mehta" } : { bride: brideName, groom: groomName };
-  const creatorSide = roster?.creatorSide;
+  const normalize = (name: string) => name.trim().toLowerCase();
+  const matches = creator ? (["bride", "groom"] as const).filter((side) => normalize(names[side]) === normalize(creator.name)) : [];
+  const creatorSide = roster?.creatorSide ?? (matches.length === 1 ? matches[0] : undefined);
   const otherSide = creatorSide === "bride" ? "groom" : "bride";
-  async function assignSide(creatorSide: string) {
-    if (!creatorSide || isPreview || savingSide) return;
-    setSavingSide(true);
-    try {
-      const saved = await apiRequest<{ creatorSide: "bride" | "groom" }>(`${path}/members/couple-side`, { creatorSide }, undefined, "PATCH");
-      setRoster((current) => current && { ...current, creatorSide: saved.creatorSide });
-    } catch (failure) {
-      notify({ tone: "error", message: authErrorMessage(failure) });
-    } finally { setSavingSide(false); }
-  }
   const managerCount = roster?.members.filter(({ role }) => role === "organizer").length;
 
   useEffect(() => {
@@ -123,7 +113,7 @@ export default function OrganizersWorkspace({ weddingId, timeZone, brideName, gr
             {roster.members.map((person) => {
               const side = person.role === "admin" && creator && creatorSide
                 ? person.id === creator.id ? creatorSide : otherSide : undefined;
-              const name = side ? names[side] : person.role === "admin" ? `${names.bride} & ${names.groom}` : person.name;
+              const name = side ? names[side] : person.name;
               return <li key={person.id}>
               <span className="organizers-avatar" data-role={person.role} aria-hidden="true">{name.trim().split(/\s+/).slice(0, 2).map((name) => name[0]).join("").toUpperCase()}</span>
               <div className="organizers-person"><strong>{name}</strong><small>{side ? `${side === "bride" ? "Bride" : "Groom"} · ` : ""}{person.email}</small></div>
@@ -132,16 +122,8 @@ export default function OrganizersWorkspace({ weddingId, timeZone, brideName, gr
                 onClick={() => confirm({ kind: "member", person })}>Remove access</button>}
             </li>;
             })}
-            {creator && !isPreview && <li>
-              <label className="organizers-person"><strong>Identify the workspace creator</strong>
-                <small>Choose which partner uses {creator.email}.</small></label>
-              <FormSelect aria-label="Workspace creator’s role" value={creatorSide ?? ""} disabled={savingSide} onChange={(event) => void assignSide(event.target.value)}>
-                <option value="" disabled>Select Bride or Groom</option>
-                <option value="bride">Bride · {names.bride}</option><option value="groom">Groom · {names.groom}</option>
-              </FormSelect>
-            </li>}
             {admins.length === 1 && <li>
-              <div className="organizers-person"><strong>{creatorSide ? names[otherSide] : "Your partner"}</strong>
+              <div className="organizers-person"><strong>Your partner</strong>
                 <small>{creatorSide ? `${otherSide === "bride" ? "Bride" : "Groom"} · ` : ""}{!isPreview && partnerPending ? "Invitation pending" : "Hasn’t joined yet"}</small></div>
               <button type="button" className="button button-secondary" disabled={isPreview} onClick={onInvitePartner}>
                 <Icon name="link" /> {partnerPending && !isPreview ? "Manage partner invite" : "Invite partner"}

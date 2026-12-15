@@ -129,11 +129,7 @@ Wedding admin only. Accepts the same wedding-detail fields as creation and retur
 
 ### `GET /weddings/:weddingId/members`
 
-Couple Admin only. Returns active team members and unexpired pending organizer invitations. The roster contains no secret tokens or token hashes.
-
-### `PATCH /weddings/:weddingId/members/couple-side`
-
-Couple Admin only. Saves `creatorSide` as `bride` or `groom` to map the two onboarding names to their accounts in the private roster.
+Couple Admin only. Returns active team members and unexpired pending organizer invitations. The roster contains no secret tokens or token hashes. Onboarding sends `creatorSide` alongside `wedding` and `firstEvent` so the roster can match the creator to the correct partner name.
 
 ### `POST /weddings/:weddingId/organizer-invite`
 

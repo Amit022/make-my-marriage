@@ -59,6 +59,8 @@ export function WeddingOnboarding({
 }) {
   const { id, ...initialDetails } = initialWedding ?? setupWedding ?? {};
   const editing = Boolean(initialWedding);
+  const [creatorSide, setCreatorSide] = useState<"" | "bride" | "groom">("");
+  const coupleSide = useRef<HTMLSelectElement>(null);
   const [details, setDetails] = useState<WeddingDetails>(() => ({
     brideName: "", groomName: "", displayName: "", weddingDate: "", primaryLocation: "",
     description: "", timeZone: deviceTimeZone, currency: "INR", ...initialDetails,
@@ -149,6 +151,11 @@ export function WeddingOnboarding({
     }
 
     if (!id) {
+      if (!creatorSide) {
+        setError("Choose whether you’re the bride or groom.");
+        coupleSide.current?.focus();
+        return;
+      }
       setErrors({});
       setDetails(result.data);
       setDraftEventStep(true);
@@ -174,7 +181,7 @@ export function WeddingOnboarding({
     if (creating) return;
     setCreating(true);
     try {
-      const wedding = await apiRequest<WeddingSummary>("/weddings", { wedding: details, firstEvent });
+      const wedding = await apiRequest<WeddingSummary>("/weddings", { wedding: details, firstEvent, creatorSide });
       onCompleted?.(wedding);
     } catch (failure) {
       if (failure instanceof AuthApiError && failure.status === 409) onConflict?.();
@@ -212,6 +219,16 @@ export function WeddingOnboarding({
         <h2>Tell us about your wedding</h2>
         <p>You’ll start as Couple Admin and can invite your partner or organizers anytime.</p>
       </header>}
+      {!editing && <label>
+        <span>I’m the <span aria-hidden="true">*</span></span>
+        <FormSelect ref={coupleSide} value={creatorSide} required onChange={(event) => {
+          setCreatorSide(event.target.value === "bride" ? "bride" : event.target.value === "groom" ? "groom" : "");
+        }}>
+          <option value="" disabled>Select Bride or Groom</option>
+          <option value="bride">Bride</option>
+          <option value="groom">Groom</option>
+        </FormSelect>
+      </label>}
       <div className="wedding-form-row">
         {textField("brideName", "Bride’s name", 80)}
         {textField("groomName", "Groom’s name", 80)}
