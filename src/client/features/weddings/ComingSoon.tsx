@@ -25,6 +25,14 @@ export const comingSoonPages = [
     heading: "Make guest travel easier",
     description: "Keep track of hotel stays, guest arrivals, pickups, and shuttle plans in one place.",
   },
+  {
+    id: "wedding-page",
+    title: "Wedding Page",
+    subtitle: "Create and customize your private invitation and guest RSVP page.",
+    icon: "web",
+    heading: "Your private wedding page",
+    description: "Design your couple welcome note, share event schedules and travel details, and collect RSVPs from guests in one place.",
+  },
 ] as const;
 
 export type ComingSoonPage = (typeof comingSoonPages)[number]["id"];

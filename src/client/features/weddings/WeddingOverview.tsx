@@ -36,10 +36,10 @@ const navigation = [
     ["task_alt", "Tasks", "tasks"],
     ["schedule", "Day-of Schedule", "schedule"],
   ]],
-  ["Details & logistics", comingSoonPages.map(({ icon, title, id }) => [icon, title, id] as const)],
+  ["Details & logistics", comingSoonPages.filter(({ id }) => id !== "wedding-page").map(({ icon, title, id }) => [icon, title, id] as const)],
   ["Guests & invitations", [
     ["group", "Guests & RSVPs", "guests"],
-    ["web", "Wedding Page", ""],
+    ["web", "Wedding Page", "wedding-page"],
     ["photo_library", "Photo Gallery", "gallery"],
   ]],
   ["Finances & team", [
@@ -65,7 +65,7 @@ const sampleTasks = [
 ];
 const sampleNavBadges: Record<string, string> = {
   Events: "4", Tasks: "3 open", "Day-of Schedule": "6 cues",
-  "Guests & RSVPs": "184/220", "Wedding Page": "Live", "Budget & Vendors": "58%", Organizers: "Admin",
+  "Guests & RSVPs": "184/220", "Budget & Vendors": "58%", Organizers: "Admin",
 };
 
 function weddingCountdown(weddingDate: string, timeZone: string) {
