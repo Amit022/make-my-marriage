@@ -106,8 +106,12 @@ export function signUpload({ client, bucket }: R2, photo: Photo) {
   }), { expiresIn: uploadSeconds, signableHeaders: new Set(["content-length", "content-type"]) });
 }
 
-export function signPhoto({ client, bucket }: R2, photo: Photo, kind: "thumb" | "display") {
-  return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: photoKey(photo, kind) }), { expiresIn: 900 });
+export function signPhoto({ client, bucket }: R2, photo: Photo, kind: "thumb" | "display", download = false) {
+  return getSignedUrl(client, new GetObjectCommand({
+    Bucket: bucket,
+    Key: photoKey(photo, kind),
+    ResponseContentDisposition: download ? `attachment; filename="wedding-photo-${photo._id.toHexString()}.webp"` : undefined,
+  }), { expiresIn: download ? 60 : 900 });
 }
 
 export async function processPhoto({ client, bucket }: R2, photo: Photo) {

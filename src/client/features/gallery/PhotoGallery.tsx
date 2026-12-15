@@ -23,12 +23,14 @@ export function GallerySkeleton() {
   </LoadingSkeleton>;
 }
 
-function PhotoViewer({ photo, eventName, position, count, date, weddingName, canRemove, confirmRemoval, shared, onStep, onClose, onRemove }: {
+function PhotoViewer({ photo, eventName, position, count, date, weddingName, canRemove, confirmRemoval, shared, onStep, onClose, onRemove, onDownload }: {
   photo: GalleryPhoto; eventName: string; position: number; count: number; date: string; weddingName: string; canRemove: boolean; confirmRemoval: boolean; shared: boolean;
-  onStep: (step: number) => void; onClose: () => void; onRemove: () => Promise<void>;
+  onStep: (step: number) => void; onClose: () => void; onRemove: () => Promise<void>; onDownload?: () => Promise<void>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [removing, setRemoving] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
   const [removeError, setRemoveError] = useState("");
   const [confirming, setConfirming] = useState(confirmRemoval);
 
@@ -65,7 +67,17 @@ function PhotoViewer({ photo, eventName, position, count, date, weddingName, can
           </div>
         </> : <>
           <div><strong>{eventName && `${eventName} · `}Uploaded by {photo.uploader} · {date}</strong><p>{weddingName}</p></div>
+          <div className="gallery-remove-actions">
+            {onDownload && <button type="button" className="button button-secondary" disabled={downloading} onClick={async () => {
+              setDownloading(true);
+              setDownloadError("");
+              try { await onDownload(); }
+              catch (error) { setDownloadError(authErrorMessage(error)); }
+              finally { setDownloading(false); }
+            }}><Icon name="download" /> {downloading ? "Preparing download…" : "Download photo"}</button>}
           {canRemove && <button type="button" className="button gallery-remove" onClick={() => setConfirming(true)}><Icon name="delete" /> Remove photo</button>}
+          </div>
+          {downloadError && <p role="alert">{downloadError}</p>}
         </>}
       </footer>
     </div>
@@ -219,6 +231,15 @@ export function PhotoGallery({ weddingName, uploader, timeZone, canRemove = fals
         setLimit((current) => Math.max(current, next + 1));
         setViewId(ordered[next]?.id);
       }}
+      onDownload={shared ? async () => {
+        const { src } = await request<{ src: string }>({ action: "download", photoId: active.id });
+        const link = document.createElement("a");
+        link.href = src;
+        link.rel = "noreferrer";
+        document.body.append(link);
+        link.click();
+        link.remove();
+      } : undefined}
       onRemove={async () => {
         if (!canRemove) return;
         if (shared) {

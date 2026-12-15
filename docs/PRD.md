@@ -188,7 +188,7 @@ The guest directory lets couple admins list and add guests while keeping the sha
 ### 7.9 Photo gallery
 
 - Planners and accepted invitees can browse and contribute to the shared wedding gallery. Legacy invitation grants follow their existing expiry and revocation behavior.
-- Couple Admins alone can remove photos. Each photo records its contributor and upload time and can be linked to an event.
+- Anyone with gallery access can download individual display-size photos. Couple Admins alone can remove photos. Each photo records its contributor and upload time and can be linked to an event.
 - Browsers upload directly to private Cloudflare R2 Standard. MongoDB tracks metadata and reservations under an app-wide 9 GB cap and a 1 GB per-wedding cap.
 - Photos appear after validation and generation of display and thumbnail variants. The gallery supports pagination, lazy loading, per-file status, and retry.
 - The sample preview remains available independently of the shared gallery.

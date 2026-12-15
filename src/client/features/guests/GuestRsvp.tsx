@@ -108,6 +108,13 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
   }
   if (pathname === "/rsvp" && valid && !view && !error) return <WeddingInvitationSkeleton />;
 
+  const gallery = page && showPhotos && (
+    <div className="guest-photo-gallery"><PhotoGallery scope="guest" token={token} weddingName={page.weddingName} uploader={page.guestName}
+      timeZone={page.events[0]?.timeZone ?? "Asia/Kolkata"} guest weddingEvents={page.events} /></div>
+  );
+  const photosButton = page && <button className="button button-secondary" type="button" aria-expanded={showPhotos}
+    onClick={() => setShowPhotos((open) => !open)}>{showPhotos ? "Hide photos" : "Photos"}</button>;
+
   const invitation = next?.next === "accept" ? next.invitation : page?.invitation;
   if (invitation && view) {
     const decision = page ? "accepted" : next?.decision;
@@ -120,10 +127,7 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
       </section>
     );
     return (
-      <WeddingInvitation invitation={invitation} guestName={view.guestName} details={page && showPhotos ? (
-        <div className="guest-photo-gallery"><PhotoGallery scope="guest" token={token} weddingName={page.weddingName} uploader={page.guestName}
-          timeZone={page.events[0]?.timeZone ?? "Asia/Kolkata"} guest weddingEvents={page.events} /></div>
-      ) : details}>
+      <WeddingInvitation invitation={invitation} guestName={view.guestName} details={showPhotos ? gallery : details}>
         <h2 id="invitation-response-heading">
           {choosing ? "Will you be joining us?" : responseConfirmations[decision]}
         </h2>
@@ -143,8 +147,7 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
             </div>
           </>
         )}
-        {page && <button className="button button-secondary" type="button" aria-expanded={showPhotos}
-          onClick={() => setShowPhotos((open) => !open)}>{showPhotos ? "Hide photos" : "Photos"}</button>}
+        {photosButton}
         <p className="invitation-response-note">You can change your response using this invitation link.</p>
       </WeddingInvitation>
     );
@@ -185,6 +188,8 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
           ? <p>Your event details will appear here once they’re available. Keep this link to RSVP later.</p>
           : <p>Please reply to each event below.</p>}
         {page.events.map((event) => <EventReply key={event.id} event={event} token={token} />)}
+        {photosButton}
+        {gallery}
         {page.canChangeInvitationResponse && (
           <details className="guest-rsvp-card">
             <summary>Change invitation response</summary>

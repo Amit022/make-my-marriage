@@ -11,6 +11,7 @@ export const galleryRequest = z.discriminatedUnion("action", [
   z.object({ action: z.literal("start"), token, eventId: id.optional(), bytes: z.number().int().positive().max(maxPhotoBytes), type: z.enum(photoTypes) }),
   z.object({ action: z.literal("finish"), token, photoId: id }),
   z.object({ action: z.literal("view"), token, photoId: id }),
+  z.object({ action: z.literal("download"), token, photoId: id }),
   z.object({ action: z.literal("remove"), token, photoId: id }),
 ]);
 

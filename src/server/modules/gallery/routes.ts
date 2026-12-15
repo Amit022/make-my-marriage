@@ -92,10 +92,10 @@ galleryRouter.post("/:scope", async (req: Request<{ scope: string }>, res: Respo
     }
 
     const id = { _id: new ObjectId(data.photoId), weddingId };
-    if (data.action === "view") {
+    if (data.action === "view" || data.action === "download") {
       const photo = await photos.findOne({ ...id, state: "ready" });
       if (!photo) return fail(res, 404, "NOT_FOUND", "Photo is unavailable.");
-      res.json({ src: await signPhoto(storage, photo, "display") });
+      res.json({ src: await signPhoto(storage, photo, "display", data.action === "download") });
       return;
     }
     if (data.action === "remove") {
