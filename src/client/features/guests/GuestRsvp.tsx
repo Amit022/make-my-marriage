@@ -1,3 +1,4 @@
+import { PhotoGallery } from "../gallery/PhotoGallery.js";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { guestInviteDecisions, rsvpLinkRequest, type GuestInviteDecision, type GuestInviteView, type GuestRsvpPage, type GuestResponseStatus } from "../../../shared/contracts/guest.js";
@@ -25,6 +26,7 @@ export function GuestRsvp() {
 }
 
 function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string }) {
+  const [showPhotos, setShowPhotos] = useState(false);
   const navigate = useNavigate();
   const [view, setView] = useState<GuestInviteView>();
   const [error, setError] = useState("");
@@ -118,7 +120,10 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
       </section>
     );
     return (
-      <WeddingInvitation invitation={invitation} guestName={view.guestName} details={details}>
+      <WeddingInvitation invitation={invitation} guestName={view.guestName} details={page && showPhotos ? (
+        <div className="guest-photo-gallery"><PhotoGallery weddingName={page.weddingName} uploader={page.guestName}
+          timeZone={page.events[0]?.timeZone ?? "Asia/Kolkata"} guest weddingEvents={page.events} /></div>
+      ) : details}>
         <h2 id="invitation-response-heading">
           {choosing ? "Will you be joining us?" : responseConfirmations[decision]}
         </h2>
@@ -138,6 +143,8 @@ function GuestRsvpScreen({ token, pathname }: { token: string; pathname: string 
             </div>
           </>
         )}
+        {page && <button className="button button-secondary" type="button" aria-expanded={showPhotos}
+          onClick={() => setShowPhotos((open) => !open)}>{showPhotos ? "Hide photos" : "Photos"}</button>}
         <p className="invitation-response-note">You can change your response using this invitation link.</p>
       </WeddingInvitation>
     );

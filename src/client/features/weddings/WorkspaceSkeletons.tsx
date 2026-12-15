@@ -1,13 +1,14 @@
+import { GallerySkeleton } from "../gallery/PhotoGallery.js";
 import { LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
 import { GuestTableSkeleton } from "../guests/GuestTableSkeleton.js";
 import "./workspace-skeletons.css";
 
-export type WorkspaceView = "overview" | "events" | "event" | "tasks" | "guests" | "budget" | "vendor" | "organizers" | "schedule" | "coming-soon";
+export type WorkspaceView = "overview" | "events" | "event" | "tasks" | "guests" | "budget" | "vendor" | "organizers" | "schedule" | "coming-soon" | "gallery";
 
 const labels: Record<WorkspaceView, string> = {
   overview: "wedding overview", events: "events", event: "event details", tasks: "tasks", guests: "guest directory",
   budget: "budget and vendors", vendor: "vendor details", organizers: "wedding team", schedule: "day-of schedule",
-  "coming-soon": "workspace page",
+  "coming-soon": "workspace page", gallery: "photo gallery",
 };
 
 export function SkeletonLines({ widths = ["72%", "90%", "56%"] }: { widths?: string[] }) {
@@ -81,6 +82,7 @@ export function OrganizerRowsSkeleton() {
 }
 
 export function WorkspaceContentSkeleton({ view }: { view: WorkspaceView }) {
+  if (view === "gallery") return <GallerySkeleton />;
   const overview = view === "overview";
   const event = view === "event";
   const events = view === "events";

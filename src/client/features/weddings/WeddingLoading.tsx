@@ -5,15 +5,16 @@ import { OnboardingLayout } from "./OnboardingLayout.js";
 import { LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
 import { WorkspaceContentSkeleton, type WorkspaceView } from "./WorkspaceSkeletons.js";
 
-export function weddingLoadingView({ guestPage, eventPage, taskPage, budgetPage, organizersPage, schedulePage, comingSoonPage }: {
+export function weddingLoadingView({ guestPage, eventPage, taskPage, budgetPage, organizersPage, schedulePage, galleryPage, comingSoonPage }: {
   guestPage?: GuestPage; eventPage?: EventPage; taskPage?: boolean; budgetPage?: boolean;
-  organizersPage?: boolean; schedulePage?: boolean; comingSoonPage?: string;
+  organizersPage?: boolean; schedulePage?: boolean; galleryPage?: boolean; comingSoonPage?: string;
 }, vendor: boolean, fromEventDetails: boolean): WorkspaceView {
   if (eventPage) return eventPage.mode === "view" || (eventPage.mode === "edit" && fromEventDetails) ? "event" : "events";
   if (guestPage) return "guests";
   if (taskPage) return "tasks";
   if (budgetPage) return vendor ? "vendor" : "budget";
   if (organizersPage) return "organizers";
+  if (galleryPage) return "gallery";
   if (schedulePage) return "schedule";
   if (comingSoonPage) return "coming-soon";
   return "overview";

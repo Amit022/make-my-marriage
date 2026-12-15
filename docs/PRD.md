@@ -187,6 +187,8 @@ The guest directory lets couple admins list and add guests while keeping the sha
 
 ### 7.9 Photo gallery
 
+The planner sidebar and accepted invitation include a gallery preview before cloud storage is connected. The preview uses sample photos and temporary uploads scoped to the current gallery view. It does not share or retain those uploads. Production storage integration and the agreed R2 Standard free-tier guardrails are a follow-up. The older S3 architecture below describes the original storage proposal.
+
 - Guests can upload and view photos without creating accounts.
 - Newly uploaded photos become visible without admin approval.
 - Only couple/admin accounts can delete photos.

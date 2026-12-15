@@ -15,14 +15,15 @@ export function App() {
   const taskPath = /^\/weddings\/([^/]+)\/tasks$/.exec(path);
   const budgetPath = /^\/weddings\/([^/]+)\/budget$/.exec(path);
   const organizersPath = /^\/weddings\/([^/]+)\/organizers$/.exec(path);
+  const galleryPath = /^\/weddings\/([^/]+)\/gallery$/.exec(path);
   const schedulePath = /^\/weddings\/([^/]+)\/schedule$/.exec(path);
   const logisticsPath = /^\/weddings\/([^/]+)\/([^/]+)$/.exec(path);
   const logisticsSlug = logisticsPath?.[2];
   const comingSoonPage = isComingSoonPage(logisticsSlug) ? logisticsSlug : undefined;
   const onboardingPath = /^\/onboarding(?:\/(events|details))?$/.exec(path);
-  if (path === "/account" || onboardingPath || weddingPath || eventPath || taskPath || budgetPath || organizersPath || schedulePath || comingSoonPage) {
+  if (path === "/account" || onboardingPath || weddingPath || eventPath || taskPath || budgetPath || organizersPath || schedulePath || galleryPath || comingSoonPage) {
     return <WorkspaceToasts>
-      <WeddingPage path={path} weddingId={weddingPath?.[1] ?? eventPath?.[1] ?? taskPath?.[1] ?? budgetPath?.[1] ?? organizersPath?.[1] ?? schedulePath?.[1] ?? (comingSoonPage ? logisticsPath?.[1] : undefined)} comingSoonPage={comingSoonPage} schedulePage={Boolean(schedulePath)} organizersPage={Boolean(organizersPath)} budgetPage={Boolean(budgetPath)} taskPage={Boolean(taskPath)}
+      <WeddingPage path={path} weddingId={weddingPath?.[1] ?? eventPath?.[1] ?? taskPath?.[1] ?? budgetPath?.[1] ?? organizersPath?.[1] ?? schedulePath?.[1] ?? galleryPath?.[1] ?? (comingSoonPage ? logisticsPath?.[1] : undefined)} comingSoonPage={comingSoonPage} galleryPage={Boolean(galleryPath)} schedulePage={Boolean(schedulePath)} organizersPage={Boolean(organizersPath)} budgetPage={Boolean(budgetPath)} taskPage={Boolean(taskPath)}
         eventPage={eventPath ? { mode: eventPath[2] === "new" ? "new" : eventPath[3] ? "edit" : eventPath[2] ? "view" : "list",
           id: eventPath[2] === "new" ? undefined : eventPath[2] } : undefined}
         guestPage={weddingPath?.[2] ? (weddingPath[3] ? "new" : "list") : undefined} />
