@@ -314,6 +314,8 @@ All budget, vendor, expense, and payment routes require active Couple Admin memb
 
 ## 8. Day-of schedule
 
+The planner timeline uses `GET /weddings/:weddingId/schedule` to list active events and their cues alongside wedding-wide cues in chronological order. `POST /weddings/:weddingId/schedule` and `PATCH /weddings/:weddingId/schedule/:cueId` manage wedding-wide cues. Event-linked cues use the existing event cue routes. Both forms accept optional location and contact fields.
+
 - `GET /weddings/:weddingId/schedule-items?date=YYYY-MM-DD` — member read, chronological.
 - `POST /weddings/:weddingId/schedule-items` — admin/organizer; title, start/end, eventId, location, contact, notes, sortOrder.
 - `PATCH /weddings/:weddingId/schedule-items/:itemId` — admin/organizer.

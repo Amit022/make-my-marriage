@@ -5,7 +5,9 @@ import { getDatabase } from "../../infrastructure/mongodb/client.js";
 export type CueRecord = {
   _id: ObjectId;
   weddingId: ObjectId;
-  eventId: ObjectId;
+  eventId: ObjectId | null;
+  location?: string;
+  contact?: string;
   title: string;
   startsAt: Date;
   timeZone: string;
@@ -32,5 +34,5 @@ export function getCueStore() {
 }
 
 export function serializeCue(cue: CueRecord): EventCue {
-  return { id: cue._id.toHexString(), title: cue.title, notes: cue.notes ?? "", tag: cue.tag ?? null, startsAt: cue.startsAt.toISOString(), revision: cue.revision };
+  return { id: cue._id.toHexString(), title: cue.title, notes: cue.notes ?? "", location: cue.location ?? "", contact: cue.contact ?? "", tag: cue.tag ?? null, startsAt: cue.startsAt.toISOString(), revision: cue.revision };
 }

@@ -10,7 +10,7 @@ import { getGuests } from "../guests/routes.js";
 import { getWeddingStore } from "../weddings/store.js";
 import { eventDetails, getEventStore, type WeddingEventRecord } from "./store.js";
 
-type Params = { weddingId: string; eventId?: string };
+type Params = { weddingId: string; eventId?: string; cueId?: string };
 type Context = { weddingId: ObjectId; userId: ObjectId; admin: boolean };
 const id = z.string().regex(/^[a-f\d]{24}$/i);
 const listQuery = z.object({
@@ -222,29 +222,57 @@ eventRouter.get("/:weddingId/events/:eventId/cues", cueRoute(async (_req, res, {
   res.json({ cues: records.map(serializeCue) });
 }));
 
-eventRouter.post("/:weddingId/events/:eventId/cues", cueRoute(async (req, res, { weddingId, userId }, event) => {
+eventRouter.get("/:weddingId/schedule", memberRoute(async (_req, res, { weddingId }) => {
+  const { events } = await getEventStore();
+  const records = await events.find({ weddingId, deletedAt: null }).project<{ _id: ObjectId; name: string; startsAt: Date; timeZone: string }>({ name: 1, startsAt: 1, timeZone: 1 }).sort({ startsAt: 1 }).toArray();
+  const byId = new Map(records.map((event) => [event._id.toHexString(), event]));
+  const cues = await (await getCueStore()).find({ weddingId, archivedAt: null,
+    $or: [{ eventId: null }, { eventId: { $in: records.map(({ _id }) => _id) } }],
+  }).sort({ startsAt: 1, _id: 1 }).toArray();
+  res.json({
+    events: records.map(({ _id, ...event }) => ({ id: _id.toHexString(), ...event })),
+    cues: cues.map((cue) => {
+      const eventId = cue.eventId?.toHexString() ?? null;
+      return { ...serializeCue(cue), eventId, eventName: eventId ? byId.get(eventId)?.name : undefined, timeZone: cue.timeZone };
+    }),
+  });
+}));
+
+async function saveNewCue(req: Request, res: Response, { weddingId, userId }: Context,
+  eventId: ObjectId | null, timeZone: string) {
   const input = eventCueInput.safeParse(req.body);
   if (!input.success) return fail(res, 400, "VALIDATION_ERROR", input.error.issues[0].message);
   const now = new Date();
   const cue: CueRecord = {
-    ...input.data, _id: new ObjectId(), weddingId, eventId: event._id, timeZone: event.timeZone,
+    ...input.data, _id: new ObjectId(), weddingId, eventId, timeZone,
     startsAt: new Date(input.data.startsAt), guestVisible: false, revision: 1, archivedAt: null,
     createdAt: now, updatedAt: now, createdBy: userId, updatedBy: userId,
   };
   await (await getCueStore()).insertOne(cue);
   res.status(201).json(serializeCue(cue));
+}
+
+eventRouter.post("/:weddingId/events/:eventId/cues", cueRoute((req, res, context, event) =>
+  saveNewCue(req, res, context, event._id, event.timeZone)));
+
+eventRouter.post("/:weddingId/schedule", memberRoute(async (req, res, context) => {
+  const { weddings } = await getWeddingStore();
+  const wedding = await weddings.findOne({ _id: context.weddingId });
+  if (!wedding) return fail(res, 404, "NOT_FOUND", "Wedding not found.");
+  await saveNewCue(req, res, context, null, wedding.timeZone);
 }));
 
-eventRouter.patch("/:weddingId/events/:eventId/cues/:cueId", cueRoute(async (req, res, { weddingId, userId }, event) => {
+async function updateCue(req: Request<{ cueId?: string }>, res: Response, { weddingId, userId }: Context,
+  eventId: ObjectId | null) {
   const cueId = id.safeParse(req.params.cueId);
   if (!cueId.success) return fail(res, 404, "NOT_FOUND", "Cue not found.");
   const input = eventCueEdit.safeParse(req.body);
   if (!input.success) return fail(res, 400, "VALIDATION_ERROR", input.error.issues[0].message);
   const cues = await getCueStore();
-  const filter = { _id: new ObjectId(cueId.data), weddingId, eventId: event._id, archivedAt: null };
+  const filter = { _id: new ObjectId(cueId.data), weddingId, eventId, archivedAt: null };
   const { expectedRevision, startsAt, ...fields } = input.data;
   const saved = await cues.findOneAndUpdate({ ...filter, revision: expectedRevision }, {
-    $set: { ...fields, startsAt: new Date(startsAt), timeZone: event.timeZone, updatedAt: new Date(), updatedBy: userId },
+    $set: { ...fields, startsAt: new Date(startsAt), updatedAt: new Date(), updatedBy: userId },
     $inc: { revision: 1 },
   }, { returnDocument: "after" });
   if (saved) { res.json(serializeCue(saved)); return; }
@@ -252,4 +280,10 @@ eventRouter.patch("/:weddingId/events/:eventId/cues/:cueId", cueRoute(async (req
     return fail(res, 409, "CONFLICT", "This cue changed. Reopen it and try again.");
   }
   return fail(res, 404, "NOT_FOUND", "Cue not found.");
-}));
+}
+
+eventRouter.patch("/:weddingId/events/:eventId/cues/:cueId", cueRoute((req, res, context, event) =>
+  updateCue(req, res, context, event._id)));
+
+eventRouter.patch("/:weddingId/schedule/:cueId", memberRoute((req, res, context) =>
+  updateCue(req, res, context, null)));

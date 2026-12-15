@@ -64,8 +64,8 @@ export function EventCues({ event, path, zone, onCount }: {
   </section>;
 }
 
-function CueDialog({ event, path, zone, cue, onClose, onSaved }: {
-  event: WeddingEvent; path: string; zone: string; cue?: EventCue; onClose: () => void; onSaved: () => void;
+export function CueDialog({ event, path, zone, cue, scheduleScope, onClose, onSaved }: {
+  event: Pick<WeddingEvent, "name" | "startsAt" | "timeZone">; path: string; zone: string; cue?: EventCue; scheduleScope?: string; onClose: () => void; onSaved: () => void;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -77,7 +77,7 @@ function CueDialog({ event, path, zone, cue, onClose, onSaved }: {
     const fields = new FormData(submit.currentTarget);
     const startsAt = eventInstant(String(fields.get("date")), String(fields.get("time")), event.timeZone);
     if (!startsAt) { setError("Choose a valid date and time in the event’s time zone."); return; }
-    const result = eventCueInput.safeParse({ title: fields.get("title"), notes: fields.get("notes"), tag: fields.get("tag") || null, startsAt });
+    const result = eventCueInput.safeParse({ title: fields.get("title"), notes: fields.get("notes"), location: fields.get("location"), contact: fields.get("contact"), tag: fields.get("tag") || null, startsAt });
     if (!result.success) { setError(result.error.issues[0].message); return; }
     setPending(true);
     setError("");
@@ -91,8 +91,12 @@ function CueDialog({ event, path, zone, cue, onClose, onSaved }: {
     }
   }
 
-  return <EventDialog title={cue ? "Edit cue" : "Add cue"} subtitle={`Plan a moment in ${event.name}.`}
-    busy={pending} onClose={onClose} className="event-cue-dialog task-dialog">
+  return <EventDialog title={cue ? "Edit cue" : "Add cue"} subtitle={scheduleScope ? undefined : `Plan a moment in ${event.name}.`}
+    busy={pending} onClose={onClose} className={`event-cue-dialog task-dialog${scheduleScope ? " schedule-cue-dialog" : ""}`}>
+    {scheduleScope && <div className="schedule-dialog-context">
+      <span className="overview-tag" data-tone="rose"><Icon name="location_on" /> Scope: {scheduleScope}</span>
+      <span><Icon name="schedule" /> {zone}</span>
+    </div>}
     <form onSubmit={save}>
       <fieldset className="task-form-fields" disabled={pending}>
         <label>Cue title <span aria-hidden="true">*</span>
@@ -102,8 +106,12 @@ function CueDialog({ event, path, zone, cue, onClose, onSaved }: {
           <label>Date <span aria-hidden="true">*</span><input type="date" name="date" required defaultValue={defaults.date} /></label>
           <label>Time <span aria-hidden="true">*</span><input type="time" name="time" required defaultValue={defaults.time} /></label>
         </div>
-        <p className="event-cue-timezone"><Icon name="schedule" /> {zone}</p>
-        <label><span className="task-label">Notes <small>Optional</small></span>
+        {!scheduleScope && <p className="event-cue-timezone"><Icon name="schedule" /> {zone}</p>}
+        <div className="task-form-row">
+          <label>Location<input name="location" maxLength={160} defaultValue={cue?.location} /></label>
+          <label>Contact person<input name="contact" maxLength={160} defaultValue={cue?.contact} /></label>
+        </div>
+        <div className={scheduleScope ? "schedule-notes-row" : undefined}><label><span className="task-label">Notes <small>Optional</small></span>
           <textarea name="notes" maxLength={1000} defaultValue={cue?.notes} placeholder="e.g. Courtyard bar opens · String quartet" />
         </label>
         <label><span className="task-label">Tag <small>Optional</small></span>
@@ -112,6 +120,7 @@ function CueDialog({ event, path, zone, cue, onClose, onSaved }: {
             {Object.entries(eventCueTags).map(([id, tag]) => <option key={id} value={id}>{tag.label}</option>)}
           </FormSelect>
         </label>
+        </div>
         {error && <p role="alert" className="wedding-field-error">{error}</p>}
       </fieldset>
       <footer className="event-dialog-actions">

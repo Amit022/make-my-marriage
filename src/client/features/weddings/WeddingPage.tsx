@@ -15,7 +15,7 @@ import { WeddingOverview } from "./WeddingOverview.js";
 import { WeddingOnboardingSkeleton, WeddingWorkspaceSkeleton } from "./WeddingLoading.js";
 import "./weddings.css";
 
-export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage, budgetPage, organizersPage }: { path: string; weddingId?: string; guestPage?: GuestPage; taskPage?: boolean; budgetPage?: boolean; organizersPage?: boolean; eventPage?: EventPage }) {
+export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage, budgetPage, organizersPage, schedulePage }: { path: string; weddingId?: string; guestPage?: GuestPage; taskPage?: boolean; budgetPage?: boolean; organizersPage?: boolean; schedulePage?: boolean; eventPage?: EventPage }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const showToast = useWorkspaceToast();
@@ -199,7 +199,7 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage, b
     };
     return (
       <>
-        <WeddingDashboard key={weddingId} weddingId={weddingId} guestPage={guestPage} eventPage={eventPage} taskPage={taskPage} budgetPage={budgetPage} organizersPage={organizersPage} role={workspaceRole}
+        <WeddingDashboard key={weddingId} weddingId={weddingId} guestPage={guestPage} eventPage={eventPage} taskPage={taskPage} budgetPage={budgetPage} organizersPage={organizersPage} schedulePage={schedulePage} role={workspaceRole}
           editing={editing && workspaceRole === "admin"} onCloseEditor={closeEditor}
           profile={profileControl(false)} settings={profileControl(true)} displayName={session.user.displayName} />
         {confirmation}
@@ -270,10 +270,10 @@ export function WeddingPage({ path, weddingId, guestPage, eventPage, taskPage, b
   );
 }
 
-function WeddingDashboard({ weddingId, editing, onCloseEditor, profile, settings, displayName, guestPage, eventPage, taskPage, budgetPage, organizersPage, role }: {
+function WeddingDashboard({ weddingId, editing, onCloseEditor, profile, settings, displayName, guestPage, eventPage, taskPage, budgetPage, organizersPage, schedulePage, role }: {
   weddingId: string;
   guestPage?: GuestPage;
-  taskPage?: boolean; budgetPage?: boolean; organizersPage?: boolean; eventPage?: EventPage;
+  taskPage?: boolean; budgetPage?: boolean; organizersPage?: boolean; schedulePage?: boolean; eventPage?: EventPage;
   role?: WeddingMembership["role"];
   editing: boolean;
   profile: ReactNode;
@@ -327,11 +327,11 @@ function WeddingDashboard({ weddingId, editing, onCloseEditor, profile, settings
     );
   }
 
-  if (role === "organizer" && (budgetPage || organizersPage || (!eventPage && !guestPage && !taskPage))) return <Navigate to={`/weddings/${weddingId}/events`} replace />;
+  if (role === "organizer" && (budgetPage || organizersPage || (!eventPage && !guestPage && !taskPage && !schedulePage))) return <Navigate to={`/weddings/${weddingId}/events`} replace />;
 
   return (
     <>
-      <WeddingOverview wedding={wedding} settings={settings} displayName={displayName} guestPage={guestPage} eventPage={eventPage} taskPage={taskPage} budgetPage={budgetPage} organizersPage={organizersPage} role={role ?? "admin"} />
+      <WeddingOverview wedding={wedding} settings={settings} displayName={displayName} guestPage={guestPage} eventPage={eventPage} taskPage={taskPage} budgetPage={budgetPage} organizersPage={organizersPage} schedulePage={schedulePage} role={role ?? "admin"} />
       {editing && <WeddingOnboarding initialWedding={wedding} onCancel={onCloseEditor} onCreated={(updated) => {
         setWedding(updated);
         onCloseEditor();

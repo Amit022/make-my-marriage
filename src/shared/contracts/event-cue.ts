@@ -8,6 +8,8 @@ export const eventCueTags = {
 } as const;
 
 export const eventCueInput = z.object({
+  location: z.string().trim().max(160).default(""),
+  contact: z.string().trim().max(160).default(""),
   title: z.string().trim().min(1, "Enter a cue title.").max(160),
   startsAt: z.iso.datetime(),
   tag: z.enum(["setup", "main_stage", "highlight", "party"]).nullable().default(null),
@@ -17,3 +19,5 @@ export const eventCueInput = z.object({
 export const eventCueEdit = eventCueInput.extend({ expectedRevision: z.number().int().positive() });
 export type EventCueInput = z.infer<typeof eventCueInput>;
 export type EventCue = EventCueInput & { id: string; revision: number };
+
+export type ScheduleCue = EventCue & { eventId: string | null; eventName?: string; timeZone: string };
