@@ -1,42 +1,21 @@
-import { Link } from "react-router-dom";
-import { SectionHeading } from "./SectionHeading.js";
-
 const steps = [
-  {
-    title: "Set up the wedding",
-    description: "Create your wedding workspace with your events, dates, venues, and initial budget categories.",
-  },
-  {
-    title: "Invite organizers and guests",
-    description: "Invite family members as organizers, then send guests personalized digital invitation links via WhatsApp.",
-  },
-  {
-    title: "Coordinate the celebration",
-    description: "Track event-by-event RSVPs, run the day-of schedule, share your YouTube Live stream, and collect guest photos.",
-  },
-];
+  ["Create your workspace", "Add your wedding dates, city, and core celebrations, from Mehendi and Sangeet to the ceremony and reception."],
+  ["Invite your trusted team", "Bring family organizers in as Managers to help with events, guests, and day-of cues while keeping budgets private to Couple Admins."],
+  ["Share one link with guests", "Give each guest a private invitation link to the events they’re invited to, with a separate RSVP for each celebration."],
+] as const;
 
-export function HowItWorksSection({ signedIn }: { signedIn: boolean }) {
-  return (
-    <section id="how-it-works" className="section section-tinted">
-      <div className="site-container section-stack">
-        <div className="steps-heading">
-          <SectionHeading
-            title="How it works"
-            description="Go from scattered notes to a shared wedding plan in three straightforward steps."
-          />
-          <Link to={signedIn ? "/account" : "/sign-up"} className="button button-primary">{signedIn ? "Go to your wedding" : "Start planning"}</Link>
-        </div>
-        <ol className="card-grid card-grid-three">
-          {steps.map((step, index) => (
-            <li key={step.title} className="card card-copy">
-              <span className="text-label text-primary">Step {index + 1}</span>
-              <h3 className="display-small">{step.title}</h3>
-              <p>{step.description}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
+export function HowItWorksSection() {
+  return <section id="how-it-works" className="landing-section landing-white">
+    <div className="landing-container">
+      <p className="landing-eyebrow">How it works</p>
+      <h2>Calm coordination from the<br className="landing-desktop-break" /> first date to the final cue.</h2>
+      <ol className="landing-card-grid landing-steps">
+        {steps.map(([title, description], index) => <li key={title} className="landing-card">
+          <span className="landing-step-number">0{index + 1}</span>
+          <h3>{title}</h3>
+          <p>{description}</p>
+        </li>)}
+      </ol>
+    </div>
+  </section>;
 }

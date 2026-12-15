@@ -1,3 +1,4 @@
+import { DashboardBrand } from "../weddings/DashboardBrand.js";
 import { Link } from "react-router-dom";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../../components/Icon.js";
@@ -17,9 +18,8 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
   return (
     <header className="site-header" onKeyDown={closeOnEscape}>
       <div className="site-header-inner site-container">
-        <a href="#" className="wordmark" onClick={() => setMenuOpen(false)}>
-          <span className="wordmark-mark" aria-hidden="true">M</span>
-          <span>Make My Marriage</span>
+        <a href="#" className="dashboard-brand" aria-label="Make My Marriage home" onClick={() => setMenuOpen(false)}>
+          <DashboardBrand />
         </a>
 
         <nav aria-label="Primary navigation" className="header-nav">

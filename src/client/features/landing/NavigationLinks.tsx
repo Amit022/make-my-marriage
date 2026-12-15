@@ -1,7 +1,8 @@
 const navigation = [
+  ["#workspace", "Workspace"],
   ["#how-it-works", "How it works"],
-  ["#features", "Features"],
   ["#for-guests", "For guests"],
+  ["#faq", "FAQ"],
 ] as const;
 
 export function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {

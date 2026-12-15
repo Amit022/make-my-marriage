@@ -1,257 +1,110 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { Icon } from "../../components/Icon.js";
+import { EventDialog } from "../events/EventsWorkspace.js";
 
-const plannerTabs = [
-  { id: "events", label: "Overview", icon: "dashboard" },
-  { id: "rsvps", label: "Guests & RSVPs", icon: "group" },
-  { id: "budget", label: "Budget & vendors", icon: "account_balance_wallet" },
+const views = [
+  { label: "Overview", icon: "dashboard", badge: "" },
+  { label: "Events", icon: "event", badge: "4" },
+  { label: "Day-of Schedule", icon: "schedule", badge: "8" },
+  { label: "Guests & RSVPs", icon: "group", badge: "184" },
+  { label: "Budget & Vendors", icon: "account_balance_wallet", badge: "58%" },
 ] as const;
 
-function PreviewTabPanel({ id, hidden }: { id: (typeof plannerTabs)[number]["id"]; hidden: boolean }) {
-  if (id === "rsvps") {
-    return (
-      <div
-        className="preview-panel-stack preview-rsvp-list"
-        role="tabpanel"
-        id="hero-panel-rsvps"
-        aria-labelledby="hero-tab-rsvps"
-        tabIndex={0}
-        hidden={hidden}
-      >
-        <div className="preview-panel-heading">
-          <div>
-            <h2>Guests &amp; RSVPs</h2>
-            <p>184 confirmed · 24 pending · 12 declined</p>
-          </div>
-          <span className="text-label text-primary">83.6% responded</span>
-        </div>
-        <div className="preview-box">
-          <ul className="preview-list">
-            <li>
-              <div className="preview-row-main">
-                <span className="preview-row-title">Meera &amp; Sanjay Nair (4 guests)</span>
-                <span className="preview-subtle">Mehendi · Sangeet · Ceremony</span>
-              </div>
-              <span className="status-pill">Confirmed</span>
-            </li>
-            <li>
-              <div className="preview-row-main">
-                <span className="preview-row-title">Kabir Malhotra (2 guests)</span>
-                <span className="preview-subtle">Ceremony · Reception</span>
-              </div>
-              <span className="status-pill">Confirmed</span>
-            </li>
-            <li>
-              <div className="preview-row-main">
-                <span className="preview-row-title">Dr. Kavita Rao (1 guest)</span>
-                <span className="preview-subtle">WhatsApp invite · YouTube Live option</span>
-              </div>
-              <span className="status-pill pending">Pending RSVP</span>
-            </li>
-          </ul>
-        </div>
+const celebrations = [
+  ["Mehendi", "14 Nov · 2:00 PM", new URL("./preview-mehendi.jpg", import.meta.url).href],
+  ["Sangeet Night", "14 Nov · 7:30 PM", new URL("./preview-sangeet.jpg", import.meta.url).href],
+  ["Ceremony", "15 Nov · 4:30 PM", new URL("./preview-ceremony.jpg", import.meta.url).href],
+] as const;
+
+const taskRows = [
+  ["Confirm stage lighting cues", "Meera"],
+  ["Finalize baraat arrival time", "Arjun"],
+  ["Send shuttle list to hotel", "Rohan"],
+] as const;
+
+const sampleRows = {
+  "Day-of Schedule": [["Vendor arrival", "10:00 AM"], ["Mehendi begins", "2:00 PM"], ["Doors & welcome drinks", "7:15 PM"], ["Family performances", "8:00 PM"]],
+  "Guests & RSVPs": [["Meera Nair", "Confirmed"], ["Vikram Kapoor", "Confirmed"], ["Priya Deshmukh", "Awaiting RSVP"]],
+  "Budget & Vendors": [["Royal Courtyard Catering", "Partially paid"], ["Rhythm Craft Udaipur", "Payment due"], ["Darbar Heritage Palace", "Paid"]],
+} as const;
+
+type PreviewView = (typeof views)[number]["label"];
+
+function PreviewCelebrations() {
+  return <section className="landing-preview-card">
+    <header><h3>Upcoming celebrations</h3><span>4 events</span></header>
+    <div className="landing-preview-events">
+      {celebrations.map(([name, time, photo]) => <article key={name}>
+        <img src={photo} alt="" width={470} height={220} />
+        <div><h4>{name}</h4><p>{time}</p></div>
+      </article>)}
+    </div>
+  </section>;
+}
+
+function PreviewWorkspace({ view, setView, onExpand }: { view: PreviewView; setView: (view: PreviewView) => void; onExpand?: () => void }) {
+  return <div className="landing-preview-workspace">
+    <aside>
+      <p className="landing-preview-wordmark">Make My Marriage</p>
+      <div className="landing-preview-wedding">
+        <div><strong>Ananya &amp; Rohan</strong><span className="landing-preview-pill">42d left</span></div>
+        <p>14–16 Nov 2027 · Udaipur</p>
+        <div><span>Readiness</span><strong>74%</strong></div>
+        <progress value={74} max={100} aria-label="Sample wedding readiness" />
       </div>
-    );
-  }
-
-  if (id === "budget") {
-    return (
-      <div
-        className="preview-panel-stack preview-budget-list"
-        role="tabpanel"
-        id="hero-panel-budget"
-        aria-labelledby="hero-tab-budget"
-        tabIndex={0}
-        hidden={hidden}
-      >
-        <div className="preview-panel-heading">
-          <div>
-            <h2>Budget &amp; vendors</h2>
-            <p>$28,900 paid of $42,500 planned</p>
+      <nav aria-label="Sample workspace views">
+        {views.map(({ label, icon, badge }) => <button key={label} type="button" aria-pressed={view === label} onClick={() => setView(label)}>
+          <Icon name={icon} /><span>{label}</span>{badge && <small>{badge}</small>}
+        </button>)}
+      </nav>
+      <p className="landing-preview-sidebar-foot"><span>Couple Admin</span><span>Synced</span></p>
+    </aside>
+    <div className="landing-preview-main">
+      <header className="landing-preview-topbar">
+        <div><strong>Ananya &amp; Rohan</strong><span>14–16 Nov 2027 · Udaipur</span></div>
+        <div><span className="landing-preview-pill">Couple Admin</span><span>Ananya</span></div>
+      </header>
+      <div className="landing-preview-body">
+        <header className="landing-preview-title">
+          <div><h2>{view === "Overview" ? "Welcome back, Ananya" : view}</h2>
+            <p>{view === "Overview" ? "Here’s what needs attention across your 4 celebrations." : "Sample wedding workspace"}</p></div>
+          {onExpand && <button type="button" className="button button-secondary" onClick={onExpand}>Open full view <Icon name="open_in_full" /></button>}
+        </header>
+        {view === "Overview" && <>
+          <div className="landing-preview-stats">
+            {([["Confirmed RSVPs", "184/220"], ["Open tasks", "3"], ["Budget paid", "58%"], ["Schedule cues", "8"]] as const).map(([label, value]) =>
+              <article key={label}><span>{label}</span><strong>{value}</strong></article>)}
           </div>
-          <span className="text-label text-primary">11 / 12 booked</span>
-        </div>
-        <div className="preview-box">
-          <ul className="preview-list">
-            <li>
-              <span className="preview-row-title">Lakefront Venue &amp; Catering</span>
-              <span className="preview-money">$18,000 / $24,000</span>
-            </li>
-            <li>
-              <span className="preview-row-title">Photography &amp; Live Stream</span>
-              <span className="preview-money">$4,500 / $6,000</span>
-            </li>
-            <li>
-              <span className="preview-row-title">Sound, Lighting &amp; Mandap</span>
-              <span className="preview-money">$6,400 / $8,500</span>
-            </li>
-          </ul>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="preview-panel-stack"
-      role="tabpanel"
-      id="hero-panel-events"
-      aria-labelledby="hero-tab-events"
-      tabIndex={0}
-      hidden={hidden}
-    >
-      <div className="overview-heading">
-        <div>
-          <h2>Wedding overview</h2>
-          <p>4 events scheduled · Shared with 3 family organizers</p>
-        </div>
-        <span className="days-pill">18 days to go</span>
-      </div>
-
-      <div className="metric-grid">
-        <article className="preview-metric">
-          <span className="preview-metric-label">Confirmed guests</span>
-          <div className="metric-value-line"><strong>184</strong><span>/ 220 invited</span></div>
-          <div className="metric-progress" aria-hidden="true"><span /></div>
-        </article>
-        <article className="preview-metric">
-          <span className="preview-metric-label">Tasks complete</span>
-          <div className="metric-value-line"><strong>69</strong><span>/ 76 tasks</span></div>
-          <span className="preview-muted positive-text">7 due this week</span>
-        </article>
-        <article className="preview-metric">
-          <span className="preview-metric-label">Budget paid</span>
-          <div className="metric-value-line"><strong>$28,900</strong><span>/ $42.5k</span></div>
-          <span className="preview-muted">11 of 12 vendors booked</span>
-        </article>
-      </div>
-
-      <div className="preview-lower-grid">
-        <section className="preview-box" aria-label="Event schedule preview">
-          <div className="preview-box-heading">
-            <span>Event schedule</span>
-            <small>Nov 14–16</small>
+          <div className="landing-preview-overview">
+            <PreviewCelebrations />
+            <section className="landing-preview-card">
+              <header><h3>Due this week</h3><span className="landing-preview-pill">1 overdue</span></header>
+              <ul className="landing-preview-list">{taskRows.map(([title, owner]) => <li key={title}><span>{title}</span><span>{owner}</span></li>)}</ul>
+            </section>
           </div>
-          <ul className="preview-list">
-            <li>
-              <div className="preview-event-info">
-                <span className="preview-event-date">NOV 14</span>
-                <span className="preview-row-title">Mehendi Courtyard</span>
-              </div>
-              <span className="preview-row-detail positive-text">14/14 tasks</span>
-            </li>
-            <li>
-              <div className="preview-event-info">
-                <span className="preview-event-date">NOV 14</span>
-                <span className="preview-row-title">Sangeet Evening</span>
-              </div>
-              <span className="preview-row-detail">18/20 tasks</span>
-            </li>
-            <li>
-              <div className="preview-event-info">
-                <span className="preview-event-date">NOV 15</span>
-                <span className="preview-row-title">Wedding Ceremony</span>
-              </div>
-              <span className="preview-row-detail text-primary">YouTube Live</span>
-            </li>
-          </ul>
-        </section>
-
-        <section className="preview-box" aria-label="Recent updates preview">
-          <div className="preview-box-heading"><span>Recent updates</span></div>
-          <div className="preview-activity">
-            <strong>Meera Nair confirmed 4 guests</strong>
-            <span>Via WhatsApp invite · 12m ago</span>
-          </div>
-          <div className="preview-activity">
-            <strong>Priya logged catering deposit</strong>
-            <span>Organizer · 1h ago</span>
-          </div>
-          <div className="preview-activity">
-            <strong>YouTube Live link attached</strong>
-            <span>Wedding Ceremony · Yesterday</span>
-          </div>
-        </section>
+        </>}
+        {view === "Events" && <PreviewCelebrations />}
+        {view !== "Overview" && view !== "Events" && <section className="landing-preview-card">
+          <ul className="landing-preview-list">{sampleRows[view].map(([title, status]) => <li key={title}><span>{title}</span><span>{status}</span></li>)}</ul>
+        </section>}
       </div>
     </div>
-  );
+  </div>;
 }
 
 export function PlannerPreview() {
-  const [activeTab, setActiveTab] = useState(0);
-  const tabButtons = useRef<Array<HTMLButtonElement | null>>([]);
+  const [view, setView] = useState<PreviewView>("Overview");
+  const [expanded, setExpanded] = useState(false);
 
-  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    let nextIndex: number | undefined;
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-      nextIndex = (index + 1) % plannerTabs.length;
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      nextIndex = (index - 1 + plannerTabs.length) % plannerTabs.length;
-    } else if (event.key === "Home") {
-      nextIndex = 0;
-    } else if (event.key === "End") {
-      nextIndex = plannerTabs.length - 1;
-    }
-
-    if (nextIndex !== undefined) {
-      event.preventDefault();
-      setActiveTab(nextIndex);
-      tabButtons.current[nextIndex]?.focus();
-    }
-  }
-
-  return (
-    <div className="planner-preview" aria-label="Wedding planner product preview">
-      <div className="window-chrome" aria-hidden="true">
-        <div className="window-dots" aria-hidden="true"><span /><span /><span /></div>
-        <div className="window-address">
-          <Icon name="lock" />
-          <span>makemymarriage.com/dashboard</span>
-        </div>
-        <div className="window-tools" aria-hidden="true"><Icon name="ios_share" /><Icon name="add" /></div>
-      </div>
-
-      <div className="workspace-bar">
-        <div className="workspace-info">
-          <div>
-            <div className="workspace-name-line">
-              <span className="workspace-name">Ananya &amp; Rohan</span>
-              <span className="location-pill"><Icon name="location_on" /> Udaipur</span>
-            </div>
-            <div className="workspace-date">Nov 14–16, 2026</div>
-          </div>
-          <span className="organizer-pill organizer-pill-mobile">Couple + 3 organizers</span>
-        </div>
-
-        <div className="planner-tabs" role="tablist" aria-label="Wedding planner preview views">
-          {plannerTabs.map((tab, index) => (
-              <button
-                className="planner-tab"
-                type="button"
-                role="tab"
-                id={`hero-tab-${tab.id}`}
-                aria-selected={activeTab === index}
-                aria-controls={`hero-panel-${tab.id}`}
-                tabIndex={activeTab === index ? 0 : -1}
-                key={tab.id}
-                ref={(element) => { tabButtons.current[index] = element; }}
-                onClick={() => setActiveTab(index)}
-                onKeyDown={(event) => onTabKeyDown(event, index)}
-              >
-                <Icon name={tab.icon} />
-                <span>{tab.label}</span>
-              </button>
-          ))}
-        </div>
-
-        <span className="organizer-pill organizer-pill-desktop">Couple + 3 organizers</span>
-      </div>
-
-      <div className="planner-content">
-        {plannerTabs.map(({ id }, index) => (
-          <PreviewTabPanel key={id} id={id} hidden={index !== activeTab} />
-        ))}
-      </div>
+  return <section id="workspace" className="landing-preview" aria-label="Interactive wedding workspace preview">
+    <div className="landing-preview-browser" aria-hidden="true">
+      <div className="landing-browser-dots"><span /><span /><span /></div>
+      <span className="landing-browser-address"><Icon name="lock" /> makemymarriage.app/ananya-rohan/overview</span>
+      <span className="landing-preview-pill">Interactive preview</span>
     </div>
-  );
+    <PreviewWorkspace view={view} setView={setView} onExpand={() => setExpanded(true)} />
+    {expanded && <EventDialog title="Wedding workspace preview" subtitle="Explore Ananya & Rohan’s sample wedding." busy={false} onClose={() => setExpanded(false)}>
+      <div className="landing-preview-expanded"><PreviewWorkspace view={view} setView={setView} /></div>
+    </EventDialog>}
+  </section>;
 }
