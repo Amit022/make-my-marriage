@@ -82,6 +82,18 @@ taskRouter.get("/:weddingId/tasks/due-next", plannerRoute(async (req, res, { wed
   res.json({ tasks: [...dated, ...undated].map(serialize), total });
 }));
 
+taskRouter.get("/:weddingId/tasks/summary", plannerRoute(async (_req, res, { weddingId, timeZone, tasks }) => {
+  const base = { weddingId, archivedAt: null };
+  const late = { ...base, status: { $ne: "done" as const }, dueAt: { $lt: new Date(taskToday(timeZone)) } };
+  const [total, done, overdue, nextOverdue] = await Promise.all([
+    tasks.countDocuments(base),
+    tasks.countDocuments({ ...base, status: "done" }),
+    tasks.countDocuments(late),
+    tasks.findOne(late, { sort: { dueAt: 1, _id: 1 } }),
+  ]);
+  res.json({ total, done, overdue, nextOverdue: nextOverdue ? serialize(nextOverdue) : null });
+}));
+
 taskRouter.get("/:weddingId/tasks", plannerRoute(async (req, res, { weddingId, timeZone, tasks }) => {
   const parsed = listQuery.safeParse(req.query);
   if (!parsed.success) return fail(res, 400, "VALIDATION_ERROR", "Check the task filters.");

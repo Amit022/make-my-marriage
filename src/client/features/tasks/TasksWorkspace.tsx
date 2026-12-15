@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { taskInput, taskLabels, taskStatus, taskToday, type TaskInput, type TaskList, type TaskOptions, type WeddingTask } from "../../../shared/contracts/task.js";
+import { taskInput, taskLabels, taskStatus, taskToday, type TaskInput, type TaskList, type TaskOptions, type TaskSummary, type WeddingTask } from "../../../shared/contracts/task.js";
 import type { WeddingSummary } from "../../../shared/contracts/wedding.js";
 import { FormSelect } from "../../components/FormSelect.js";
 import { Icon } from "../../components/Icon.js";
@@ -12,12 +12,13 @@ import "./tasks.css";
 
 const dateLabel = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 
-export function TasksWorkspace({ wedding }: { wedding: WeddingSummary }) {
+export function TasksWorkspace({ wedding, onOpenCount }: { wedding: WeddingSummary; onOpenCount: (count: number) => void }) {
   const [params, setParams] = useSearchParams();
   const eventId = params.get("eventId") ?? "";
   const [status, setStatus] = useState<TaskInput["status"] | "">("");
   const [owner, setOwner] = useState("");
   const [due, setDue] = useState("");
+  const [summary, setSummary] = useState<TaskSummary>();
   const [editor, setEditor] = useState<WeddingTask | "new" | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [listing, setListing] = useState<{ key: string; data: TaskList }>();
@@ -53,6 +54,16 @@ export function TasksWorkspace({ wedding }: { wedding: WeddingSummary }) {
     return () => controller.abort();
   }, [key, listUrl]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest<TaskSummary>(`${path}/summary`, undefined, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) { setSummary(data); onOpenCount(data.total - data.done); }
+      })
+      .catch(() => { if (!controller.signal.aborted) setSummary(undefined); });
+    return () => controller.abort();
+  }, [path, attempt, onOpenCount]);
+
   async function loadMore(cursor: string) {
     setBusy("more");
     try {
@@ -84,33 +95,52 @@ export function TasksWorkspace({ wedding }: { wedding: WeddingSummary }) {
     }, { replace: true });
   }
 
+  const overdueTask = summary?.nextOverdue;
+  const overdueOwner = overdueTask?.assigneeId && options?.owners.find(({ id }) => id === overdueTask.assigneeId)?.name;
+  const progress = summary?.total ? Math.round(summary.done / summary.total * 100) : 0;
   return <section className="events-workspace tasks-workspace" aria-labelledby="tasks-title">
-    <header className="events-heading">
-      <div><h1 id="tasks-title">Tasks</h1><p>Assign work, track deadlines, and see what’s done.</p></div>
-      <button type="button" className="button button-primary" onClick={openNew}><Icon name="add" /> Add task</button>
+    <header className="tasks-board-header">
+      <div className="tasks-board-intro">
+        <div className="tasks-board-kicker"><span>Planning board</span>
+          {summary && <span> · {summary.total} {summary.total === 1 ? "task" : "tasks"} · {progress}% complete</span>}
+        </div>
+        <h1 id="tasks-title">Tasks <i>&amp;</i> Milestones</h1>
+        <p>Move items across stages as your organizers and vendors check them off.</p>
+      </div>
+      <div className="tasks-filters">
+        <FormSelect aria-label="Owner" value={owner} onChange={(e) => setOwner(e.target.value)}>
+          <option value="">Owner: All planners</option><option value="unassigned">Unassigned</option>
+          {options?.owners.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
+        </FormSelect>
+        <FormSelect aria-label="Event" value={eventId} onChange={(e) => setParams(e.target.value ? { eventId: e.target.value } : {}, { replace: true })}>
+          <option value="">Event: All events</option>
+          {eventId && !options?.events.some((event) => event.id === eventId) && <option value={eventId}>Selected event</option>}
+          {options?.events.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
+        </FormSelect>
+        <button type="button" className="button button-primary" onClick={openNew}><Icon name="add" /> New task</button>
+      </div>
     </header>
+    {summary && overdueTask && <aside className="tasks-overdue-banner" aria-label="Overdue tasks">
+      <span className="tasks-overdue-icon"><Icon name="warning" /></span>
+      <p><strong>{summary.overdue} overdue {summary.overdue === 1 ? "task" : "tasks"}:</strong>{" "}
+        {[overdueTask.title, overdueOwner, overdueTask.dueDate && `Due ${dateLabel.format(new Date(overdueTask.dueDate))}`].filter(Boolean).join(" · ")}</p>
+      <button type="button" className="button button-secondary" onClick={() => setEditor(overdueTask)}>Review task</button>
+    </aside>}
     <div className="tasks-toolbar">
       <div className="guest-tabs" role="group" aria-label="Task status">
         <button type="button" aria-pressed={!status} onClick={() => setStatus("")}>All tasks</button>
         {taskStatus.options.map((value) => <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}>{taskLabels[value]}</button>)}
       </div>
-      {result && <span role="status">{result.total} {result.total === 1 ? "task" : "tasks"} · {result.overdue} overdue</span>}
-    </div>
-    <div className="tasks-filters">
-      <FormSelect aria-label="Owner" value={owner} onChange={(e) => setOwner(e.target.value)}>
-        <option value="">Owner: All planners</option><option value="unassigned">Unassigned</option>
-        {options?.owners.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
-      </FormSelect>
-      <FormSelect aria-label="Due date" value={due} onChange={(e) => setDue(e.target.value)}>
-        <option value="">Due date: Any time</option><option value="overdue">Overdue</option><option value="week">Next 7 days</option><option value="none">No due date</option>
-      </FormSelect>
-      <FormSelect aria-label="Event" value={eventId} onChange={(e) => setParams(e.target.value ? { eventId: e.target.value } : {}, { replace: true })}>
-        <option value="">Event: All events</option>
-        {eventId && !options?.events.some((event) => event.id === eventId) && <option value={eventId}>Selected event</option>}
-        {options?.events.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
-      </FormSelect>
-      {query.size > 0 && <button type="button" className="task-clear" onClick={() => { setStatus(""); setOwner(""); setDue(""); setParams({}); }}>Clear filters</button>}
-      {optionsFailed && <button type="button" className="task-clear" onClick={() => setAttempt((n) => n + 1)}>Retry owner and event options</button>}
+      <div className="tasks-toolbar-end">
+        {query.size > 0 && <button type="button" className="task-clear" onClick={() => { setStatus(""); setOwner(""); setDue(""); setParams({}); }}>Clear filters</button>}
+        {optionsFailed && <button type="button" className="task-clear" onClick={() => setAttempt((n) => n + 1)}>Retry filters</button>}
+        {result && <details className="tasks-date-filter">
+          <summary aria-label="Task totals and due date filter">{result.total} {result.total === 1 ? "task" : "tasks"} · {result.overdue} overdue</summary>
+          <FormSelect aria-label="Due date" value={due} onChange={(e) => setDue(e.target.value)}>
+            <option value="">Due date: Any time</option><option value="overdue">Overdue</option><option value="week">Next 7 days</option><option value="none">No due date</option>
+          </FormSelect>
+        </details>}
+      </div>
     </div>
     {failed === key ? <div className="task-empty"><h2>Couldn’t load tasks</h2><button className="button button-secondary" onClick={() => setAttempt((n) => n + 1)}>Retry</button></div>
       : !result ? <LoadingSkeleton className="task-table-wrap" label="Loading tasks"><div className="tasks-skeleton">

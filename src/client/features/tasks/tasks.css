@@ -236,3 +236,57 @@
 }
 .task-link-list span { overflow-wrap: anywhere; }
 .task-link-list small { margin-inline-start: auto; flex-shrink: 0; }
+
+.overview-layout-tasks {
+  background:
+    radial-gradient(ellipse at 46% 0, #d8eef433, transparent 46%),
+    linear-gradient(165deg, #e7d8ef 0, var(--overview-paper) 35%);
+}
+.overview-layout-tasks .overview-sidebar {
+  background: linear-gradient(155deg, #e1cfe8 0, var(--overview-surface) 52%);
+}
+.overview-layout-tasks .overview-topbar {
+  background: linear-gradient(100deg, #e8def3, #e1eef5 38%, #ebdef3);
+}
+.overview-layout-tasks .overview-wedding-card { background: #f2ecf8; }
+.tasks-workspace { gap: clamp(18px, 2vw, 27px); }
+.tasks-board-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.tasks-board-intro { flex: 1 1 300px; min-width: 0; }
+.tasks-board-kicker { color: var(--ink-muted); font-size: 12px; letter-spacing: .02em; }
+.tasks-board-kicker > span:first-child { color: var(--primary); text-transform: uppercase; }
+.tasks-board-header h1 { margin-top: 10px; font: 600 clamp(27px, 2.5vw, 37px)/1.22 var(--font-heading); }
+.tasks-board-header p { margin-top: 8px; max-width: 47ch; color: var(--ink-muted); font-size: clamp(14px, 1.2vw, 17px); }
+.tasks-board-header .tasks-filters { margin-top: 0; }
+.tasks-board-header .tasks-filters select.form-select-control { min-height: 43px; background: #faf7fc; }
+.tasks-board-header .tasks-filters .button { gap: 6px; min-height: 43px; padding-inline: 18px; font-size: 13px; }
+.tasks-board-header .tasks-filters .material-symbols-outlined { font-size: 15px; }
+.tasks-overdue-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 12px 17px;
+  border: 1px solid #eab0b4;
+  border-radius: 24px;
+  background: #f9e9e9b8;
+  color: #8b141b;
+  font-size: 14px;
+}
+.tasks-overdue-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #f8e2e2; }
+.tasks-overdue-icon .material-symbols-outlined { font-size: 16px; }
+.tasks-overdue-banner p { flex: 1 1 240px; }
+.tasks-overdue-banner .button { min-height: 34px; margin-inline-start: auto; padding: 5px 14px; border-color: #eab0b4; color: #8b141b; font-size: 12px; }
+.tasks-toolbar-end { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.tasks-date-filter { position: relative; }
+.tasks-date-filter summary { list-style: none; cursor: pointer; }
+.tasks-date-filter summary::-webkit-details-marker { display: none; }
+.tasks-date-filter .form-select { position: absolute; right: 0; top: calc(100% + 5px); z-index: 1; min-width: 165px; }
+.tasks-workspace .task-table-wrap { border-radius: 23px; }
+.tasks-workspace .task-table thead { background: #f7f3ef; }
+.tasks-workspace .task-table tbody tr:is(:hover, :focus-within) { background: #fbf7f8; }

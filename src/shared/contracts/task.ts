@@ -14,6 +14,7 @@ export const taskInput = z.object({
 export type TaskInput = z.infer<typeof taskInput>;
 export type WeddingTask = TaskInput & { id: string; revision: number };
 export type TaskOptions = { owners: { id: string; name: string }[]; events: { id: string; name: string }[] };
+export type TaskSummary = { total: number; done: number; overdue: number; nextOverdue: WeddingTask | null };
 export type TaskList = { tasks: WeddingTask[]; total: number; overdue: number; hasTasks: boolean; nextCursor: string | null };
 
 export function taskToday(timeZone: string) {

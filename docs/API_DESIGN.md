@@ -191,6 +191,7 @@ Couple admins and active organizers can read, create, and change tasks within th
 
 - `GET /weddings/:weddingId/tasks` returns up to 50 rows with `total`, `overdue`, `hasTasks`, and `nextCursor`. Filters are `status`, `assigneeId` (including `unassigned`), `eventId`, and `due` (`overdue`, `week`, or `none`). Use `eventId=wedding-wide` to find unlinked tasks and `search` to match task titles. Pass `cursor` to load the next page.
 - `GET /weddings/:weddingId/tasks/due-next` returns the total open count and up to four open tasks for Overview. Earlier deadlines come first, followed by undated tasks if there is room. Pass `eventId` to limit both the count and preview to one event.
+- `GET /weddings/:weddingId/tasks/summary` returns wedding-wide task totals, completed and overdue counts, and the earliest overdue task.
 - `GET /weddings/:weddingId/tasks/options` returns active planner owners and events from the same wedding.
 - `POST /weddings/:weddingId/tasks` accepts `title`, `description`, nullable `assigneeId`, nullable `eventId`, nullable `dueDate` (YYYY-MM-DD), and `status` (`todo`, `in_progress`, or `done`).
 - `PATCH /weddings/:weddingId/tasks/:taskId` accepts changed task fields and `expectedRevision`. Concurrent edits return 409. Completing and reopening a task also updates its completion timestamp.

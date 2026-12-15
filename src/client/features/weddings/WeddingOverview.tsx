@@ -127,7 +127,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const overview = !guestPage && !eventPage && !taskPage;
   const eventDetailLayout = eventPage?.mode === "view" || (eventPage?.mode === "edit" && state?.fromEventDetails === true);
   const eventListPage = Boolean(eventPage && !eventDetailLayout);
-  const modern = overview || eventListPage || eventDetailLayout;
+  const modern = overview || eventListPage || eventDetailLayout || taskPage;
   const eventDesign = eventPage?.mode === "list" && new URLSearchParams(search).get("preview") === "design";
   const sample = eventDesign || (overview && sampleDashboard);
   const [eventList, setEventList] = useState<EventList>();
@@ -137,7 +137,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const [taskCount, setTaskCount] = useState<number>();
   const [overdueCount, setOverdueCount] = useState<number>();
   useEffect(() => {
-    if (!overview) return;
+    if (!overview && !taskPage) return;
     const controller = new AbortController();
     setEventLoadFailed(false);
     setRsvpFailed(false);
@@ -160,7 +160,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
         }
       });
     return () => controller.abort();
-  }, [overview, eventsPath, eventRevision]);
+  }, [overview, taskPage, eventsPath, eventRevision]);
   useEffect(() => {
     if (!overview) return;
     const controller = new AbortController();
@@ -229,7 +229,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   </>;
 
   return (
-    <div className={`overview-layout ${modern ? "overview-layout-modern" : "overview-layout-guests"}`}>
+    <div className={`overview-layout ${modern ? "overview-layout-modern" : "overview-layout-guests"}${taskPage ? " overview-layout-tasks" : ""}`}>
       <aside className="overview-sidebar">
         <div className="overview-sidebar-heading"><Link to="/">Make My Marriage</Link></div>
         {modern && <section className="overview-wedding-card" aria-label="Wedding summary">
@@ -287,12 +287,13 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             <Link className="button button-secondary overview-create" to={`${eventsPath}?schedule=share`}><Icon name="share" /> Share schedule</Link>
             <Link className="button button-primary overview-create" to={`${eventsPath}/new`}><Icon name="add" /> Create event</Link>
           </>}
+          {taskPage && <Link className="button button-primary overview-create" to={`${tasksPath}?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(search)), new: "1" })}`}><Icon name="add" /> Add task</Link>}
           {overview && <button type="button" className="button button-primary overview-create" onClick={openEvent}><Icon name="add" /> Create event</button>}
         </div>
       </header>
 
       <main ref={main} className="overview-main" id="wedding-overview" tabIndex={0} aria-label="Wedding workspace content">
-        {taskPage ? <TasksWorkspace key={wedding.id} wedding={wedding} /> : eventDesign ? <>
+        {taskPage ? <TasksWorkspace key={wedding.id} wedding={wedding} onOpenCount={setTaskCount} /> : eventDesign ? <>
           <Suspense fallback={<LoadingSkeleton label="Loading event design preview"><SkeletonBlock width="100%" height={210} /></LoadingSkeleton>}>
             <EventsDesignPreview />
           </Suspense>
