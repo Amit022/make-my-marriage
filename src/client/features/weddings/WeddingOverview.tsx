@@ -1,3 +1,4 @@
+import { ComingSoon, comingSoonPages, isComingSoonPage, type ComingSoonPage } from "./ComingSoon.js";
 import { PlannerInviteDialog } from "./PartnerInvite.js";
 import { EventForm } from "../events/EventForm.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
@@ -30,10 +31,8 @@ const navigation = [
     ["event", "Events", "events"],
     ["task_alt", "Tasks", "tasks"],
     ["schedule", "Day-of Schedule", "schedule"],
-    ["celebration", "Rituals & Ceremonies", ""],
-    ["location_on", "Venue & Decor", ""],
-    ["bed", "Travel & Stays", ""],
   ]],
+  ["Details & logistics", comingSoonPages.map(({ icon, title, id }) => [icon, title, id] as const)],
   ["Guests & invitations", [
     ["group", "Guests & RSVPs", "guests"],
     ["web", "Wedding Page", ""],
@@ -60,8 +59,7 @@ const sampleTasks = [
   { title: "Share the wedding itinerary", owner: "Meera", due: 11, status: "Done" },
 ];
 const sampleNavBadges: Record<string, string> = {
-  Events: "4", Tasks: "3 open", "Day-of Schedule": "6 cues", "Rituals & Ceremonies": "8",
-  "Venue & Decor": "3", "Travel & Stays": "24",
+  Events: "4", Tasks: "3 open", "Day-of Schedule": "6 cues",
   "Guests & RSVPs": "184/220", "Wedding Page": "Live", "Budget & Vendors": "58%", Organizers: "Admin",
 };
 
@@ -100,8 +98,8 @@ function Panel({ id, title, subtitle, action, actionPath, summary, footerAction,
   );
 }
 
-export function WeddingOverview({ wedding, settings, displayName, guestPage, eventPage, taskPage, budgetPage, organizersPage, schedulePage, role }: {
-  wedding: WeddingSummary; settings: ReactNode; displayName: string; guestPage?: GuestPage; eventPage?: EventPage; taskPage?: boolean; budgetPage?: boolean; organizersPage?: boolean; schedulePage?: boolean; role: WeddingMembership["role"];
+export function WeddingOverview({ wedding, settings, displayName, guestPage, eventPage, taskPage, budgetPage, organizersPage, schedulePage, comingSoonPage, role }: {
+  wedding: WeddingSummary; settings: ReactNode; displayName: string; guestPage?: GuestPage; eventPage?: EventPage; taskPage?: boolean; budgetPage?: boolean; organizersPage?: boolean; schedulePage?: boolean; comingSoonPage?: ComingSoonPage; role: WeddingMembership["role"];
 }) {
   const [partnerStatus, setPartnerStatus] = useState(wedding.partnerStatus);
   const [inviteKind, setInviteKind] = useState<"partner" | "organizer" | null>(null);
@@ -129,10 +127,10 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const guestsPath = `${workspacePath}/guests`;
   const tasksPath = `${workspacePath}/tasks`;
   const eventsPath = `${workspacePath}/events`;
-  const overview = !guestPage && !eventPage && !taskPage && !budgetPage && !organizersPage && !schedulePage;
+  const overview = !guestPage && !eventPage && !taskPage && !budgetPage && !organizersPage && !schedulePage && !comingSoonPage;
   const eventDetailLayout = eventPage?.mode === "view" || (eventPage?.mode === "edit" && state?.fromEventDetails === true);
   const eventListPage = Boolean(eventPage && !eventDetailLayout);
-  const modern = overview || eventListPage || eventDetailLayout || taskPage || guestPage || budgetPage || organizersPage || schedulePage;
+  const modern = overview || eventListPage || eventDetailLayout || taskPage || guestPage || budgetPage || organizersPage || schedulePage || comingSoonPage;
   const eventDesign = eventPage?.mode === "list" && new URLSearchParams(search).get("preview") === "design";
   const sample = eventDesign || (overview && sampleDashboard);
   const [eventList, setEventList] = useState<EventList>();
@@ -202,7 +200,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
       controller.abort();
       window.removeEventListener("focus", refreshPartner);
     };
-  }, [overview, organizersPage, schedulePage, role, partnerStatus, workspacePath]);
+  }, [overview, organizersPage, schedulePage, comingSoonPage, role, partnerStatus, workspacePath]);
 
   const openEvent = () => setDialog("event");
   const openTask = () => setDialog("task");
@@ -253,12 +251,12 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             <span className="overview-nav-label">{group}</span>
             {items.map(([icon, label, id]) => {
               if ((id === "budget" || label === "Organizers") && role !== "admin") return null;
-              const active = schedulePage ? id === "schedule" : organizersPage ? id === "organizers" : budgetPage ? id === "budget" : taskPage ? id === "tasks" : eventPage ? id === "events" : guestPage ? id === "guests" : id === "wedding-overview";
+              const active = comingSoonPage ? id === comingSoonPage : schedulePage ? id === "schedule" : organizersPage ? id === "organizers" : budgetPage ? id === "budget" : taskPage ? id === "tasks" : eventPage ? id === "events" : guestPage ? id === "guests" : id === "wedding-overview";
               const badge = sample ? sampleNavBadges[label] : id === "events" ? eventCount : id === "tasks" && taskCount !== undefined ? `${taskCount} open`
                 : id === "guests" && guestSummary ? `${guestSummary.confirmed}/${guestSummary.invited}`
                 : id === "guests" && invites ? `${attending}/${invites}` : label === "Organizers" ? "Admin" : undefined;
               const content = <><Icon name={icon} /> {label}{badge !== undefined && <small data-section={id || label}>{badge}</small>}</>;
-              const href = id === "guests" ? guestsPath : id === "events" ? eventsPath : id === "tasks" ? tasksPath
+              const href = isComingSoonPage(id) ? `${workspacePath}/${id}` : id === "guests" ? guestsPath : id === "events" ? eventsPath : id === "tasks" ? tasksPath
                 : id === "schedule" ? `${workspacePath}/schedule` : id === "budget" ? budgetPath : id === "organizers" ? `${workspacePath}/organizers` : role === "admin" && id === "wedding-overview" ? workspacePath : undefined;
               return href ? <Link key={label} to={href} aria-current={active ? "page" : undefined}
                 className={active ? "overview-nav-current" : undefined}>{content}</Link>
@@ -301,7 +299,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
       </header>
 
       <main ref={main} className="overview-main" id="wedding-overview" tabIndex={0} aria-label="Wedding workspace content">
-        {schedulePage ? <Suspense fallback={<LoadingSkeleton label="Loading day-of schedule"><SkeletonBlock width="100%" height={180} /></LoadingSkeleton>}>
+        {comingSoonPage ? <ComingSoon page={comingSoonPage} /> : schedulePage ? <Suspense fallback={<LoadingSkeleton label="Loading day-of schedule"><SkeletonBlock width="100%" height={180} /></LoadingSkeleton>}>
           <ScheduleWorkspace key={wedding.id} wedding={wedding} />
         </Suspense> : organizersPage ? <Suspense fallback={<LoadingSkeleton label="Loading wedding team"><SkeletonBlock width="100%" height={180} /></LoadingSkeleton>}>
           <OrganizersWorkspace key={wedding.id} weddingId={wedding.id} timeZone={wedding.timeZone} brideName={wedding.brideName} groomName={wedding.groomName}
