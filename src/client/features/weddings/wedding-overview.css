@@ -850,9 +850,9 @@
   color: white;
 }
 .overview-hero > div { width: min(72%, 720px); }
-.overview-hero h1 { font-size: clamp(24px, 2.45vw, 37px); }
-.overview-layout-modern .overview-hero p { color: #f5e7eb; font-size: clamp(13px, 1.14vw, 17px); }
-.overview-hero .overview-kicker { margin-bottom: 7px; color: white; font-size: 10px; }
+.overview-hero h1 { font: 600 clamp(23px, 2.3vw, 34px)/1.2 var(--font-heading); }
+.overview-layout-modern .overview-hero p { margin-top: 6px; color: #f5e7eb; font-size: clamp(13px, 1.14vw, 17px); }
+.overview-hero .overview-kicker { margin-bottom: 6px; color: white; font-size: 10px; }
 .overview-hero .overview-kicker > span:first-child {
   padding: 5px 13px;
   border: 1px solid #ffffff44;
