@@ -3,7 +3,7 @@ import { Router, type RequestHandler, type Request, type Response } from "expres
 import { ObjectId, type Filter } from "mongodb";
 import { z } from "zod";
 import {
-  createGuestRequest, guestInviteDecisionRequest, guestReplyRequest, guestSignupRequest, guestResponseStatuses, rsvpLinkRequest, type GuestEvent, type GuestInviteDecision, type GuestResponseStatus, type GuestSummary,
+  createGuestRequest, guestInviteDecisionRequest, guestReplyRequest, guestSignupRequest, guestResponseStatuses, rsvpLinkRequest, type GuestDirectorySummary, type GuestEvent, type GuestInviteDecision, type GuestResponseStatus, type GuestSummary,
 } from "../../../shared/contracts/guest.js";
 import { getDatabase, getMongoClient } from "../../infrastructure/mongodb/client.js";
 import { createSession, fail, privateRequests, resolvePlanner, setSessionCookie } from "../auth/session.js";
@@ -136,6 +136,31 @@ const guestQuery = z.object({
 const selfInviteMessage = "You can’t add your own email address as a guest.";
 const pageSize = 50;
 export const guestRouter = Router();
+
+guestRouter.get("/:weddingId/guests/summary", plannerGuestRoute(async (_req, res, { guests, weddingId }) => {
+  const deliveries = await getEmailInvites();
+  const [result] = await guests.aggregate<Omit<GuestDirectorySummary, "households"> & { householdNames: (string | null)[] }>([
+    { $match: { weddingId, archivedAt: null } },
+    { $lookup: { from: deliveries.collectionName, localField: "_id", foreignField: "guestId",
+      pipeline: [{ $match: { weddingId, revokedAt: null } }, { $project: { decision: 1, acceptedBy: 1 } }], as: "invite" } },
+    { $unwind: "$invite" },
+    { $set: { decision: { $ifNull: ["$invite.decision",
+      { $cond: [{ $ifNull: ["$invite.acceptedBy", false] }, "accepted", "awaiting"] }] } } },
+    { $group: {
+      _id: null,
+      invited: { $sum: 1 },
+      householdNames: { $addToSet: { $ifNull: ["$householdName", null] } },
+      confirmed: { $sum: { $cond: [{ $eq: ["$decision", "accepted"] }, 1, 0] } },
+      awaiting: { $sum: { $cond: [{ $eq: ["$decision", "awaiting"] }, 1, 0] } },
+      declined: { $sum: { $cond: [{ $eq: ["$decision", "rejected"] }, 1, 0] } },
+      maybe: { $sum: { $cond: [{ $eq: ["$decision", "maybe"] }, 1, 0] } },
+    } },
+  ]).toArray();
+  res.json(result ? {
+    invited: result.invited, households: result.householdNames.filter(Boolean).length,
+    confirmed: result.confirmed, awaiting: result.awaiting, declined: result.declined, maybe: result.maybe,
+  } : { invited: 0, households: 0, confirmed: 0, awaiting: 0, declined: 0, maybe: 0 });
+}));
 
 guestRouter.get("/:weddingId/guests/options", plannerGuestRoute(async (_req, res, { guests, events, weddingId }) => {
   const scope = { weddingId, archivedAt: null };

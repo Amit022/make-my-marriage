@@ -11,6 +11,7 @@ import { apiRequest, authErrorMessage } from "../auth/auth-api.js";
 import { LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
 import type { EventList, WeddingEventDetails } from "../../../shared/contracts/event.js";
 import { WeddingInvitationCard } from "../guests/WeddingInvitation.js";
+import type { GuestDirectorySummary } from "../../../shared/contracts/guest.js";
 import { GuestWorkspace, type GuestPage } from "../guests/GuestWorkspace.js";
 import { RoleBadge } from "../../components/RoleBadge.js";
 import { Icon } from "../../components/Icon.js";
@@ -127,17 +128,18 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const overview = !guestPage && !eventPage && !taskPage;
   const eventDetailLayout = eventPage?.mode === "view" || (eventPage?.mode === "edit" && state?.fromEventDetails === true);
   const eventListPage = Boolean(eventPage && !eventDetailLayout);
-  const modern = overview || eventListPage || eventDetailLayout || taskPage;
+  const modern = overview || eventListPage || eventDetailLayout || taskPage || guestPage;
   const eventDesign = eventPage?.mode === "list" && new URLSearchParams(search).get("preview") === "design";
   const sample = eventDesign || (overview && sampleDashboard);
   const [eventList, setEventList] = useState<EventList>();
   const [eventLoadFailed, setEventLoadFailed] = useState(false);
   const [rsvpEvents, setRsvpEvents] = useState<WeddingEventDetails[]>();
   const [rsvpFailed, setRsvpFailed] = useState(false);
+  const [guestSummary, setGuestSummary] = useState<GuestDirectorySummary>();
   const [taskCount, setTaskCount] = useState<number>();
   const [overdueCount, setOverdueCount] = useState<number>();
   useEffect(() => {
-    if (!overview && !taskPage) return;
+    if (!overview && !taskPage && !guestPage) return;
     const controller = new AbortController();
     setEventLoadFailed(false);
     setRsvpFailed(false);
@@ -160,7 +162,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
         }
       });
     return () => controller.abort();
-  }, [overview, taskPage, eventsPath, eventRevision]);
+  }, [overview, taskPage, guestPage, eventsPath, eventRevision]);
   useEffect(() => {
     if (!overview) return;
     const controller = new AbortController();
@@ -247,6 +249,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
               if (label === "Organizers" && role !== "admin") return null;
               const active = taskPage ? id === "tasks" : eventPage ? id === "events" : guestPage ? id === "guests" : id === "wedding-overview";
               const badge = sample ? sampleNavBadges[label] : id === "events" ? eventCount : id === "tasks" && taskCount !== undefined ? `${taskCount} open`
+                : id === "guests" && guestSummary ? `${guestSummary.confirmed}/${guestSummary.invited}`
                 : id === "guests" && invites ? `${attending}/${invites}` : label === "Organizers" ? "Admin" : undefined;
               const content = <><Icon name={icon} /> {label}{badge !== undefined && <small data-section={id || label}>{badge}</small>}</>;
               const href = id === "guests" ? guestsPath : id === "events" ? eventsPath : id === "tasks" ? tasksPath
@@ -287,6 +290,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             <Link className="button button-secondary overview-create" to={`${eventsPath}?schedule=share`}><Icon name="share" /> Share schedule</Link>
             <Link className="button button-primary overview-create" to={`${eventsPath}/new`}><Icon name="add" /> Create event</Link>
           </>}
+          {guestPage && <Link className="button button-primary overview-create" to={`${guestsPath}/new${search}`}><Icon name="add" /> Add guest</Link>}
           {taskPage && <Link className="button button-primary overview-create" to={`${tasksPath}?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(search)), new: "1" })}`}><Icon name="add" /> Add task</Link>}
           {overview && <button type="button" className="button button-primary overview-create" onClick={openEvent}><Icon name="add" /> Create event</button>}
         </div>
@@ -298,7 +302,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
             <EventsDesignPreview />
           </Suspense>
           <footer className="events-design-mode"><span>Design preview · Sample events</span><Link className="overview-text-action" to={eventsPath}>Live events</Link></footer>
-        </> : eventPage ? <EventsWorkspace wedding={wedding} page={eventPage} admin={role === "admin"} titleSlot={eventTitleSlot} actionsSlot={eventActionsSlot} /> : guestPage ? <GuestWorkspace weddingId={wedding.id} page={guestPage} admin={role === "admin"} /> : <>
+        </> : eventPage ? <EventsWorkspace wedding={wedding} page={eventPage} admin={role === "admin"} titleSlot={eventTitleSlot} actionsSlot={eventActionsSlot} /> : guestPage ? <GuestWorkspace key={wedding.id} weddingId={wedding.id} page={guestPage} admin={role === "admin"} onSummary={setGuestSummary} onPreviewInvite={() => setDialog("guest-preview")} /> : <>
           <header className="overview-heading overview-hero">
             <div>
               <div className="overview-kicker">
@@ -412,7 +416,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
           </div>
         </footer>}
       </main>
-      {overview && dialog === "guest-preview" && <EventDialog title="Preview guest page"
+      {(overview || guestPage) && dialog === "guest-preview" && <EventDialog title="Preview guest page"
         subtitle="This is how your wedding invitation looks to a guest." busy={false} onClose={closeDialog}>
         <div className="overview-invitation-preview">
           <WeddingInvitationCard invitation={wedding} guestName="Guest">

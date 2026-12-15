@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  type GuestEvent, type GuestList, type GuestOptions, type GuestResponseStatus, type GuestSummary, type InviteDeliveryStatus,
+  type GuestDirectorySummary, type GuestEvent, type GuestList, type GuestOptions, type GuestResponseStatus, type GuestSummary, type InviteDeliveryStatus,
 } from "../../../shared/contracts/guest.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { Icon } from "../../components/Icon.js";
@@ -42,7 +42,10 @@ function eventDate(event: GuestEvent) {
   return `${day} · ${time}`;
 }
 
-export function GuestWorkspace({ weddingId, page, admin }: { weddingId: string; page: GuestPage; admin: boolean }) {
+export function GuestWorkspace({ weddingId, page, admin, onPreviewInvite, onSummary }: {
+  weddingId: string; page: GuestPage; admin: boolean; onPreviewInvite: () => void;
+  onSummary: (summary: GuestDirectorySummary) => void;
+}) {
   const heading = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
   const signIn = useEffectEvent(() => navigate("/sign-in", { replace: true }));
@@ -50,6 +53,8 @@ export function GuestWorkspace({ weddingId, page, admin }: { weddingId: string; 
   const [params] = useSearchParams();
   const eventId = params.get("eventId") ?? undefined;
   const guestPath = `/weddings/${encodeURIComponent(weddingId)}/guests`;
+  const [summary, setSummary] = useState<GuestDirectorySummary>();
+  const [summaryFailed, setSummaryFailed] = useState(false);
   const [options, setOptions] = useState<GuestOptions>();
   const [optionsFailed, setOptionsFailed] = useState(false);
   const [optionsAttempt, setOptionsAttempt] = useState(0);
@@ -104,15 +109,31 @@ export function GuestWorkspace({ weddingId, page, admin }: { weddingId: string; 
     return () => controller.abort();
   }, [guestPath, optionsAttempt, listRevision, showToast, retryOptions]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    setSummaryFailed(false);
+    apiRequest<GuestDirectorySummary>(`${guestPath}/summary`, undefined, controller.signal)
+      .then((data) => { if (!controller.signal.aborted) { setSummary(data); onSummary(data); } })
+      .catch(() => { if (!controller.signal.aborted) setSummaryFailed(true); });
+    return () => controller.abort();
+  }, [guestPath, listRevision, onSummary]);
+
   return (
     <section className="guest-workspace" aria-labelledby="guest-title">
       <header className="guest-workspace-heading">
         <div>
-          <h1 ref={heading} tabIndex={-1} id="guest-title">Guests</h1>
-          <p>Manage your guest list and see who’s invited to each event.</p>
+          <div className="guest-directory-kicker"><span>Guest directory</span>{summary && <span> · {summary.confirmed} of {summary.invited} confirmed</span>}</div>
+          <h1 ref={heading} tabIndex={-1} id="guest-title">Guests <i>&amp;</i> Invitations</h1>
+          <p>Manage households, track RSVPs, and assign guests across your wedding celebrations.</p>
         </div>
-        <Link className="button button-primary guest-add" to={`${guestPath}/new${eventId ? `?eventId=${encodeURIComponent(eventId)}` : ""}`}><Icon name="add" /> Add guest</Link>
+        <div className="guest-directory-actions">
+          <button type="button" className="button button-secondary" onClick={onPreviewInvite}><Icon name="mail" /> Preview invite</button>
+          <Link className="button button-primary guest-add" to={`${guestPath}/new${eventId ? `?eventId=${encodeURIComponent(eventId)}` : ""}`}><Icon name="person_add" /> Add guest</Link>
+        </div>
       </header>
+      {summary ? <GuestSummaryCard summary={summary} /> : summaryFailed ? <div className="guest-card guest-directory-summary">
+        <p>Couldn’t load the invitation summary. <button className="overview-text-action" type="button" onClick={() => setListRevision((value) => value + 1)}>Retry</button></p>
+      </div> : <LoadingSkeleton className="guest-card guest-directory-summary" label="Loading invitation summary"><SkeletonBlock width="100%" height={78} /></LoadingSkeleton>}
       <GuestDirectory admin={admin} guestPath={guestPath} options={options} optionsFailed={optionsFailed} retryOptions={retryOptions} revision={listRevision} onRetryInvite={retryInvite} onRemoved={(guest) => {
         setListRevision((count) => count + 1);
         showToast({ tone: "success", message: `${guest.displayName} was removed.` });
@@ -124,6 +145,27 @@ export function GuestWorkspace({ weddingId, page, admin }: { weddingId: string; 
       }} />}
     </section>
   );
+}
+
+function GuestSummaryCard({ summary }: { summary: GuestDirectorySummary }) {
+  const percent = (count: number) => summary.invited ? count / summary.invited * 100 : 0;
+  const confirmed = Math.round(percent(summary.confirmed));
+  const awaiting = Math.round(percent(summary.awaiting));
+  return <section className="guest-card guest-directory-summary" aria-label="Wedding invitation responses">
+    <dl>
+      <div><dt>Total invited</dt><dd><strong>{summary.invited}</strong> across {summary.households} {summary.households === 1 ? "household" : "households"}</dd></div>
+      <div><dt>Confirmed</dt><dd><strong>{summary.confirmed}</strong> <span className="overview-tag" data-tone="green">{confirmed}%</span></dd></div>
+      <div><dt>Awaiting RSVP</dt><dd><strong>{summary.awaiting}</strong>{summary.maybe > 0 && ` · ${summary.maybe} maybe`}</dd></div>
+      <div><dt>Declined</dt><dd><strong>{summary.declined}</strong></dd></div>
+    </dl>
+    <div className="guest-directory-progress">
+      <div className="guest-directory-track" aria-hidden="true">
+        <span style={{ width: `${percent(summary.confirmed)}%` }} />
+        <span style={{ width: `${percent(summary.awaiting)}%` }} />
+      </div>
+      <span>{confirmed}% confirmed · {awaiting}% pending</span>
+    </div>
+  </section>;
 }
 
 function GuestDirectory({ admin, guestPath, options, optionsFailed, retryOptions, revision, onRemoved, onRetryInvite }: {

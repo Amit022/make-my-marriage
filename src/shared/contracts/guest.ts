@@ -90,3 +90,5 @@ export type GuestInviteView = (GuestRsvpPage & {
   guestName: string;
   invitation?: GuestInvitationDetails;
 };
+
+export type GuestDirectorySummary = { invited: number; households: number; confirmed: number; awaiting: number; declined: number; maybe: number };

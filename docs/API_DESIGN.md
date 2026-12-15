@@ -211,6 +211,10 @@ Admin/organizer. Request `{ "name": "Bride's family", "kind": "custom" }`.
 
 Wedding admin or organizer. Returns up to 50 active guests, newest first, as `{ "guests": [...], "total": number, "nextCursor": string | null }`. Supports `cursor`, `search` (name, email, or phone), `group`, and `household`. Supplying `eventId` limits the results to that active event’s invitees and adds `rsvpCounts` for the event. The optional `status` narrows the displayed invitees without changing the event totals.
 
+### `GET /weddings/:weddingId/guests/summary`
+
+Planner read. Returns totals for active wedding invitations, named households, and invitation-level responses.
+
 ### `GET /weddings/:weddingId/guests/options`
 
 Wedding admin or organizer. Returns active events with date, time zone, and venue, plus the directory’s group and household labels.
