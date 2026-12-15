@@ -103,6 +103,17 @@ organizerRouter.post("/organizer-invite/accept", async (req, res) => {
 });
 
 
+organizerRouter.patch("/:weddingId/members/couple-side", async (req, res) => {
+  const context = await coupleAdmin(req, res);
+  if (!context) return;
+  const input = z.object({ creatorSide: z.enum(["bride", "groom"]) }).strict().safeParse(req.body);
+  if (!input.success) return fail(res, 400, "VALIDATION_ERROR", "Choose Bride or Groom.");
+  const { weddings } = await getWeddingStore();
+  const saved = await weddings.updateOne({ _id: context.weddingId }, { $set: input.data });
+  if (!saved.matchedCount) return fail(res, 404, "NOT_FOUND", "Wedding workspace not found.");
+  res.json(input.data);
+});
+
 organizerRouter.get("/:weddingId/members", async (req, res) => {
   const context = await coupleAdmin(req, res);
   if (!context) return;
@@ -115,7 +126,11 @@ organizerRouter.get("/:weddingId/members", async (req, res) => {
   const people = await users.find({ _id: { $in: members.map(({ userId }) => userId) } },
     { projection: { displayName: 1, emailNormalized: 1 } }).toArray();
   const byId = new Map(people.map((person) => [person._id.toHexString(), person]));
+  const { weddings } = await getWeddingStore();
+  const wedding = await weddings.findOne({ _id: weddingId }, { projection: { createdBy: 1, creatorSide: 1 } });
   const roster: OrganizerRoster = {
+    creatorId: wedding?.createdBy.toHexString(),
+    creatorSide: wedding?.creatorSide,
     members: members.flatMap((member) => {
       const id = member.userId.toHexString();
       const person = byId.get(id);

@@ -131,6 +131,10 @@ Wedding admin only. Accepts the same wedding-detail fields as creation and retur
 
 Couple Admin only. Returns active team members and unexpired pending organizer invitations. The roster contains no secret tokens or token hashes.
 
+### `PATCH /weddings/:weddingId/members/couple-side`
+
+Couple Admin only. Saves `creatorSide` as `bride` or `groom` to map the two onboarding names to their accounts in the private roster.
+
 ### `POST /weddings/:weddingId/organizer-invite`
 
 Couple Admin only. Creates an email-bound seven-day organizer invitation and returns the one-time token for manual sharing. Request `{ "email": "organizer@example.com" }`. A pending invitation returns a conflict unless the request explicitly includes `"replace": true`. Active team members cannot be invited again.

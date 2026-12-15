@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { OrganizerRoster, PendingOrganizerInvite, PlanningMember } from "../../../shared/contracts/organizer.js";
+import { FormSelect } from "../../components/FormSelect.js";
 import { Icon } from "../../components/Icon.js";
 import { LoadingAction, LoadingSkeleton, SkeletonBlock } from "../../components/LoadingSkeleton.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
@@ -12,6 +13,7 @@ import "./organizers.css";
 type Confirmation = { kind: "member"; person: PlanningMember } | { kind: "invite"; invite: PendingOrganizerInvite };
 
 const sampleRoster: OrganizerRoster = {
+  creatorId: "ananya", creatorSide: "bride",
   members: [
     { id: "ananya", name: "Ananya Sharma", email: "ananya@example.com", role: "admin", joinedAt: "2026-11-01T00:00:00Z" },
     { id: "rohan", name: "Rohan Mehta", email: "rohan@example.com", role: "admin", joinedAt: "2026-11-01T00:00:00Z" },
@@ -24,7 +26,9 @@ const sampleRoster: OrganizerRoster = {
   ],
 };
 
-export default function OrganizersWorkspace({ weddingId, timeZone }: { weddingId: string; timeZone: string }) {
+export default function OrganizersWorkspace({ weddingId, timeZone, brideName, groomName, partnerPending, onInvitePartner }: {
+  weddingId: string; timeZone: string; brideName: string; groomName: string; partnerPending: boolean; onInvitePartner: () => void;
+}) {
   const path = `/weddings/${weddingId}`;
   const [params] = useSearchParams();
   const preview = params.get("preview");
@@ -32,7 +36,7 @@ export default function OrganizersWorkspace({ weddingId, timeZone }: { weddingId
   const workspacePath = `${path}/organizers`;
   const [liveRoster, setRoster] = useState<OrganizerRoster>();
   const roster = preview === "populated" ? sampleRoster : preview === "first-use"
-    ? { members: sampleRoster.members.filter(({ role }) => role === "admin"), invitations: [] }
+    ? { ...sampleRoster, members: sampleRoster.members.filter(({ role }) => role === "admin"), invitations: [] }
     : liveRoster;
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -42,6 +46,22 @@ export default function OrganizersWorkspace({ weddingId, timeZone }: { weddingId
   const [actionError, setActionError] = useState("");
   const notify = useWorkspaceToast();
   const date = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone });
+  const [savingSide, setSavingSide] = useState(false);
+  const admins = roster?.members.filter(({ role }) => role === "admin") ?? [];
+  const creator = admins.find(({ id }) => id === roster?.creatorId);
+  const names = isPreview ? { bride: "Ananya Sharma", groom: "Rohan Mehta" } : { bride: brideName, groom: groomName };
+  const creatorSide = roster?.creatorSide;
+  const otherSide = creatorSide === "bride" ? "groom" : "bride";
+  async function assignSide(creatorSide: string) {
+    if (!creatorSide || isPreview || savingSide) return;
+    setSavingSide(true);
+    try {
+      const saved = await apiRequest<{ creatorSide: "bride" | "groom" }>(`${path}/members/couple-side`, { creatorSide }, undefined, "PATCH");
+      setRoster((current) => current && { ...current, creatorSide: saved.creatorSide });
+    } catch (failure) {
+      notify({ tone: "error", message: authErrorMessage(failure) });
+    } finally { setSavingSide(false); }
+  }
   const managerCount = roster?.members.filter(({ role }) => role === "organizer").length;
 
   useEffect(() => {
@@ -67,6 +87,7 @@ export default function OrganizersWorkspace({ weddingId, timeZone }: { weddingId
     try {
       await apiRequest(`${path}/${isMember ? "members" : "organizer-invites"}/${id}`, undefined, undefined, "DELETE");
       setRoster((current) => current && {
+        ...current,
         members: current.members.filter((entry) => !isMember || entry.id !== id),
         invitations: current.invitations.filter((entry) => isMember || entry.id !== id),
       });
@@ -99,13 +120,33 @@ export default function OrganizersWorkspace({ weddingId, timeZone }: { weddingId
           <header><h2 id="organizers-team">Wedding team</h2>
             <span>{roster.members.length} active {roster.members.length === 1 ? "member" : "members"}</span></header>
           <ul className="organizers-card organizers-list">
-            {roster.members.map((person) => <li key={person.id}>
-              <span className="organizers-avatar" data-role={person.role} aria-hidden="true">{person.name.trim().split(/\s+/).slice(0, 2).map((name) => name[0]).join("").toUpperCase()}</span>
-              <div className="organizers-person"><strong>{person.name}</strong><small>{person.email}</small></div>
+            {roster.members.map((person) => {
+              const side = person.role === "admin" && creator && creatorSide
+                ? person.id === creator.id ? creatorSide : otherSide : undefined;
+              const name = side ? names[side] : person.role === "admin" ? `${names.bride} & ${names.groom}` : person.name;
+              return <li key={person.id}>
+              <span className="organizers-avatar" data-role={person.role} aria-hidden="true">{name.trim().split(/\s+/).slice(0, 2).map((name) => name[0]).join("").toUpperCase()}</span>
+              <div className="organizers-person"><strong>{name}</strong><small>{side ? `${side === "bride" ? "Bride" : "Groom"} · ` : ""}{person.email}</small></div>
               <span className="overview-tag" data-tone={person.role === "admin" ? "rose" : "neutral"}>{person.role === "admin" ? "Couple Admin" : "Manager"}</span>
               {person.role === "organizer" && <button type="button" className="button button-secondary organizers-remove"
                 onClick={() => confirm({ kind: "member", person })}>Remove access</button>}
-            </li>)}
+            </li>;
+            })}
+            {creator && !isPreview && <li>
+              <label className="organizers-person"><strong>Identify the workspace creator</strong>
+                <small>Choose which partner uses {creator.email}.</small></label>
+              <FormSelect aria-label="Workspace creator’s role" value={creatorSide ?? ""} disabled={savingSide} onChange={(event) => void assignSide(event.target.value)}>
+                <option value="" disabled>Select Bride or Groom</option>
+                <option value="bride">Bride · {names.bride}</option><option value="groom">Groom · {names.groom}</option>
+              </FormSelect>
+            </li>}
+            {admins.length === 1 && <li>
+              <div className="organizers-person"><strong>{creatorSide ? names[otherSide] : "Your partner"}</strong>
+                <small>{creatorSide ? `${otherSide === "bride" ? "Bride" : "Groom"} · ` : ""}{!isPreview && partnerPending ? "Invitation pending" : "Hasn’t joined yet"}</small></div>
+              <button type="button" className="button button-secondary" disabled={isPreview} onClick={onInvitePartner}>
+                <Icon name="link" /> {partnerPending && !isPreview ? "Manage partner invite" : "Invite partner"}
+              </button>
+            </li>}
             {managerCount === 0 && <li className="organizers-empty">No organizers yet.</li>}
           </ul>
         </section>

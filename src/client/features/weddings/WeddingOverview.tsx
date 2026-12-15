@@ -185,7 +185,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   }, [overview, tasksPath, eventRevision]);
 
   useEffect(() => {
-    if (!overview || role !== "admin" || partnerStatus === "joined") return;
+    if ((!overview && !organizersPage) || role !== "admin" || partnerStatus === "joined") return;
     const controller = new AbortController();
     function refreshPartner() {
       void apiRequest<{ wedding: WeddingSummary }>(`${workspacePath}/dashboard`, undefined, controller.signal)
@@ -201,7 +201,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
       controller.abort();
       window.removeEventListener("focus", refreshPartner);
     };
-  }, [overview, role, partnerStatus, workspacePath]);
+  }, [overview, organizersPage, role, partnerStatus, workspacePath]);
 
   const openEvent = () => setDialog("event");
   const openTask = () => setDialog("task");
@@ -301,7 +301,8 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
 
       <main ref={main} className="overview-main" id="wedding-overview" tabIndex={0} aria-label="Wedding workspace content">
         {organizersPage ? <Suspense fallback={<LoadingSkeleton label="Loading wedding team"><SkeletonBlock width="100%" height={180} /></LoadingSkeleton>}>
-          <OrganizersWorkspace key={wedding.id} weddingId={wedding.id} timeZone={wedding.timeZone} />
+          <OrganizersWorkspace key={wedding.id} weddingId={wedding.id} timeZone={wedding.timeZone} brideName={wedding.brideName} groomName={wedding.groomName}
+            partnerPending={partnerStatus === "pending"} onInvitePartner={() => setInviteKind("partner")} />
         </Suspense> : budgetPage ? <Suspense fallback={<LoadingSkeleton label="Loading budget and vendors"><SkeletonBlock width="100%" height={230} /></LoadingSkeleton>}>
           <BudgetWorkspace key={wedding.id} wedding={wedding} />
         </Suspense> : taskPage ? <TasksWorkspace key={wedding.id} wedding={wedding} onOpenCount={setTaskCount} /> : eventDesign ? <>
@@ -355,10 +356,7 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
               detail={sample ? "58% of ₹24,50,000 agreed" : "Vendor payments"} tone="neutral" />
           </div>
 
-          {inviteKind && <PlannerInviteDialog weddingId={wedding.id} kind={inviteKind}
-            pending={inviteKind === "partner" && partnerStatus === "pending"}
-            onPendingChange={inviteKind === "partner" ? () => setPartnerStatus("pending") : undefined}
-            onClose={() => setInviteKind(null)} />}
+
           <div className="overview-panels">
             {sample ? <Panel id="events" title="Upcoming events" subtitle="Chronological schedule for your weekend"
               action="See all events" actionPath={eventsPath} summary="4 events scheduled across 3 days" footerAction="+ Add event" onFooterAction={openEvent}>
@@ -423,6 +421,10 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
           </div>
         </footer>}
       </main>
+          {(overview || organizersPage) && inviteKind && <PlannerInviteDialog weddingId={wedding.id} kind={inviteKind}
+            pending={inviteKind === "partner" && partnerStatus === "pending"}
+            onPendingChange={inviteKind === "partner" ? () => setPartnerStatus("pending") : undefined}
+            onClose={() => setInviteKind(null)} />}
       {(overview || guestPage || organizersPage) && dialog === "guest-preview" && <EventDialog title="Preview guest page"
         subtitle="This is how your wedding invitation looks to a guest." busy={false} onClose={closeDialog}>
         <div className="overview-invitation-preview">

@@ -7,4 +7,4 @@ export type PlanningMember = {
 };
 
 export type PendingOrganizerInvite = { id: string; email: string; expiresAt: string };
-export type OrganizerRoster = { members: PlanningMember[]; invitations: PendingOrganizerInvite[] };
+export type OrganizerRoster = { creatorId?: string; creatorSide?: "bride" | "groom"; members: PlanningMember[]; invitations: PendingOrganizerInvite[] };
