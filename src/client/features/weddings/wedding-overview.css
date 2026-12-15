@@ -1042,7 +1042,7 @@
   padding: clamp(32px, 4.5vw, 60px) clamp(20px, 4vw, 64px);
   border: 1px solid var(--overview-line);
   border-radius: 24px;
-  background: var(--overview-paper);
+  background: #fff;
   text-align: center;
 }
 
