@@ -38,6 +38,14 @@ For local SMTP testing, configure SMTP and the invitation secret. `npm run dev` 
 - `npm run build` — build the client into `public/` for Vercel's static asset serving.
 - `npm run typecheck` — type-check the client and server TypeScript.
 
+## Tests
+
+Run `npm test` for the unit, React component, and Express API tests. API workflow tests start a disposable MongoDB replica set and bind Express to an ephemeral localhost port. The first run downloads a MongoDB binary for the host platform. The suite uses test data and mocks external storage calls. No hosted MongoDB, R2 bucket, SMTP account, or production credentials are required.
+
+- `npm run test:watch` runs affected tests while editing.
+- `npm run test:coverage` generates a per-file HTML report at `coverage/index.html` and checks an 80% global line-coverage minimum.
+- `npm run typecheck` includes the test files.
+
 ## Vercel layout
 
 Connect the repository root as one Vercel project. Vercel detects the Express entry point at `src/index.ts`; the build writes the React app and its assets to `public/`. Vercel serves those static files and routes dynamic requests to the Express Function. Express handles `/api/v1/*` and returns the client entry page for other browser page routes. API responses are marked `no-store`.

@@ -126,7 +126,7 @@ export function GalleryUpload({ events, uploader, onAdd, onClose, shared = false
               {item.state === "processing" && <progress aria-label={`Preparing ${item.file.name}`} />}
             </div>
             {item.state === "failed" && <div className="gallery-queue-actions">
-              {item.retryable || item.error === "Couldn’t open this photo." && <button type="button" className="button button-secondary" disabled={busy} onClick={() => void process([item])}>Retry</button>}
+              {(item.retryable || item.error === "Couldn’t open this photo.") && <button type="button" className="button button-secondary" disabled={busy} onClick={() => void process([item])}>Retry</button>}
               <button type="button" className="button button-secondary" aria-label={`Remove ${item.file.name} from queue`} disabled={busy}
                 onClick={() => {
                   if (item.src && previews.current.delete(item.src)) URL.revokeObjectURL(item.src);

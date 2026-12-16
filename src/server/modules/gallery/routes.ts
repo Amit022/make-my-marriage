@@ -7,7 +7,7 @@ import { fail, privateRequests, resolvePlanner } from "../auth/session.js";
 import { consumeRateLimit } from "../auth/store.js";
 import { getGuests, readRsvpGrant } from "../guests/routes.js";
 import { getWeddingStore } from "../weddings/store.js";
-import { photoCollection, processPhoto, reservePhoto, signPhoto, signUpload, sweepGallery, uploadSeconds, type Photo } from "./storage.js";
+import { photoCollection, processPhoto, purgeDiscardedPhoto, reservePhoto, signPhoto, signUpload, sweepGallery, uploadSeconds, type Photo } from "./storage.js";
 
 export const galleryRouter = Router();
 galleryRouter.use(privateRequests);
@@ -99,7 +99,16 @@ galleryRouter.post("/:scope", async (req: Request<{ scope: string }>, res: Respo
       return;
     }
     if (data.action === "remove") {
-      await photos.updateOne({ ...id, state: "ready" }, { $set: { state: "discarded", removedBy: actor, removedAt: new Date() } });
+      const photo = await photos.findOneAndUpdate({ ...id, state: "ready" },
+        { $set: { state: "discarded", removedBy: actor, removedAt: new Date() } }, { returnDocument: "after" })
+        ?? await photos.findOne({ ...id, state: "discarded", removedAt: { $exists: true } });
+      if (photo) {
+        try {
+          await purgeDiscardedPhoto(db, storage, photo);
+        } catch {
+          return fail(res, 502, "PHOTO_REMOVAL_FAILED", "The photo is hidden, but storage cleanup could not finish. Retry removal.");
+        }
+      }
       res.status(204).end();
       return;
     }

@@ -20,6 +20,8 @@ export type Photo = {
   cleanAfter: Date;
   stagingCleaned?: boolean;
   derivedBytes?: number;
+  removedAt?: Date;
+  removedBy?: string;
 };
 
 export const photoKey = ({ weddingId, _id }: Photo, kind: "incoming" | "display" | "thumb") =>
@@ -64,6 +66,21 @@ async function deleteObjects({ client, bucket }: R2, keys: string[]) {
   if (result.Errors?.length) throw new Error("gallery_object_cleanup_failed");
 }
 
+export async function purgeDiscardedPhoto(db: Db, storage: R2, photo: Photo) {
+  await deleteObjects(storage, [photoKey(photo, "incoming"), photoKey(photo, "display"), photoKey(photo, "thumb")]);
+  // A signed upload may still be in flight. Keep its reservation until
+  // the sweep can delete any staging object that arrives after this call.
+  if (!photo.stagingCleaned && photo.cleanAfter > new Date()) return;
+
+  await (await getMongoClient()).withSession((session) => session.withTransaction(async () => {
+    const result = await photoCollection(db).deleteOne({ _id: photo._id, state: "discarded" }, { session });
+    if (!result.deletedCount) return;
+    await budgetCollection(db).updateOne({ _id: storage.bucket }, { $inc: { allocated: -photo.reserve } }, { session });
+    await budgetCollection(db).updateOne({ _id: `${storage.bucket}:${photo.weddingId}` },
+      { $inc: { allocated: -photo.reserve } }, { session });
+  }));
+}
+
 export async function sweepGallery(db: Db, storage: R2) {
   const photos = photoCollection(db);
   const now = new Date();
@@ -89,14 +106,7 @@ export async function sweepGallery(db: Db, storage: R2) {
     const photo = await photos.findOneAndUpdate({ _id: candidate._id, state: candidate.state, cleanAfter: { $lte: now } },
       { $set: { state: "discarded" } }, { returnDocument: "after" });
     if (!photo) continue;
-    await deleteObjects(storage, [photoKey(photo, "incoming"), photoKey(photo, "display"), photoKey(photo, "thumb")]);
-    await (await getMongoClient()).withSession((session) => session.withTransaction(async () => {
-      const result = await photos.deleteOne({ _id: photo._id, state: "discarded" }, { session });
-      if (!result.deletedCount) return;
-      await budgetCollection(db).updateOne({ _id: storage.bucket }, { $inc: { allocated: -photo.reserve } }, { session });
-      await budgetCollection(db).updateOne({ _id: `${storage.bucket}:${photo.weddingId}` },
-        { $inc: { allocated: -photo.reserve } }, { session });
-    }));
+    await purgeDiscardedPhoto(db, storage, photo);
   }
 }
 
