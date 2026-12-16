@@ -724,3 +724,48 @@
   .guest-directory-summary dl > div:nth-child(3) { border-inline-start: 0; padding-inline-start: 0; }
   .guest-directory-progress { grid-template-columns: 1fr; gap: 5px; }
 }
+
+@media (max-width: 660px) {
+  .guest-workspace { gap: 12px; }
+  .guest-workspace-heading { gap: 8px; }
+  .guest-directory-summary { padding: 12px; }
+  .guest-table-wrap { overflow: visible; border: 0; background: transparent; box-shadow: none; }
+  .guest-table:not(.guest-table-skeleton) { display: block; min-width: 0; }
+  .guest-table:not(.guest-table-skeleton) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .guest-table:not(.guest-table-skeleton) tbody { display: grid; gap: 8px; }
+  .guest-table:not(.guest-table-skeleton) tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px 10px;
+    padding: 12px;
+    border: 1px solid var(--overview-line);
+    border-radius: 14px;
+    background: var(--white);
+  }
+
+  .guest-table:not(.guest-table-skeleton) tbody :is(th, td) {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .guest-table:not(.guest-table-skeleton) tbody th,
+  .guest-table tbody td:has(.guest-chip-list),
+  .guest-table tbody .guest-row-action { grid-column: 1 / -1; }
+  .guest-table tbody .guest-row-action:empty { display: none; }
+  .guest-contact { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 660px) {
+  .guest-table:not(.guest-table-skeleton) tbody th { width: auto; }
+}

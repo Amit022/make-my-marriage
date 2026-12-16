@@ -451,39 +451,39 @@ function GuestTable({ result, events, eventId, byEvent, guestPath, onRemove, onR
 
   return (
     <div className="guest-card guest-table-wrap" role="region" aria-label="Guest list table" tabIndex={0}>
-      <table className="guest-table" aria-label={byEvent ? "Guests invited to selected event" : "All wedding guests"}>
-        <thead><tr>
-          <th scope="col">Guest</th>
-          {byEvent ? <><th scope="col">Group or household</th><th scope="col">RSVP status</th></> : (
-            <><th scope="col">Family side / group</th><th scope="col">Household</th><th scope="col">Invited events</th><th scope="col">Invitation status</th></>
+      <table role="table" className="guest-table" aria-label={byEvent ? "Guests invited to selected event" : "All wedding guests"}>
+        <thead role="rowgroup"><tr role="row">
+          <th role="columnheader" scope="col">Guest</th>
+          {byEvent ? <><th role="columnheader" scope="col">Group or household</th><th role="columnheader" scope="col">RSVP status</th></> : (
+            <><th role="columnheader" scope="col">Family side / group</th><th role="columnheader" scope="col">Household</th><th role="columnheader" scope="col">Invited events</th><th role="columnheader" scope="col">Invitation status</th></>
           )}
-          <th scope="col" className="guest-row-action">Actions</th>
+          <th role="columnheader" scope="col" className="guest-row-action">Actions</th>
         </tr></thead>
-        <tbody>
+        <tbody role="rowgroup">
           {result.guests.map((guest) => {
             const invitationStatus = guest.inviteDecision ?? (guest.inviteAccepted ? "accepted" : guest.inviteStatus);
             return (
-              <tr key={guest.id}>
-                <th scope="row" aria-labelledby={`guest-name-${guest.id}`}>
+              <tr role="row" key={guest.id}>
+                <th role="rowheader" scope="row" aria-labelledby={`guest-name-${guest.id}`}>
                   <span id={`guest-name-${guest.id}`}>{guest.displayName}</span>
                   {!byEvent && (guest.email || guest.phone) && <span className="guest-contact">{[guest.email, guest.phone].filter(Boolean).join(" · ")}</span>}
                 </th>
                 {byEvent ? <>
-                  <td>{[guest.groupName, guest.householdName].filter(Boolean).join(" · ") || "—"}</td>
-                  <td>{guest.response && <span className="guest-chip" data-status={guest.response}>
+                  <td role="cell">{[guest.groupName, guest.householdName].filter(Boolean).join(" · ") || "—"}</td>
+                  <td role="cell">{guest.response && <span className="guest-chip" data-status={guest.response}>
                     <Icon name={responseIcons[guest.response]} /> {responseLabels[guest.response]}
                   </span>}</td>
                 </> : <>
-                  <td>{guest.groupName ?? "—"}</td>
-                  <td>{guest.householdName ?? "—"}</td>
-                  <td><div className="guest-chip-list">
+                  <td role="cell">{guest.groupName ?? "—"}</td>
+                  <td role="cell">{guest.householdName ?? "—"}</td>
+                  <td role="cell"><div className="guest-chip-list">
                     {guest.eventIds.length > 0 ? events.filter((event) => guest.eventIds.includes(event.id)).map((event) => (
                       <span className="guest-chip" key={event.id}>{event.name}</span>
                     )) : "—"}
                   </div></td>
-                  <td>{invitationStatus ? <span className="guest-chip" data-status={invitationStatus}>{invitationLabels[invitationStatus]}</span> : "—"}</td>
+                  <td role="cell">{invitationStatus ? <span className="guest-chip" data-status={invitationStatus}>{invitationLabels[invitationStatus]}</span> : "—"}</td>
                 </>}
-                <td className="guest-row-action">
+                <td role="cell" className="guest-row-action">
                   {onRetryInvite && (guest.inviteStatus === "failed" || guest.inviteStatus === "queued") && (
                     <button type="button" className="guest-remove-button" disabled={retrying !== undefined}
                       aria-label={`Retry invitation for ${guest.displayName}`} onClick={async () => {

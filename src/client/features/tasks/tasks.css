@@ -289,3 +289,13 @@
 .tasks-workspace .task-table-wrap { border-radius: 23px; }
 .tasks-workspace .task-table thead { background: #f7f3ef; }
 .tasks-workspace .task-table tbody tr:is(:hover, :focus-within) { background: #fbf7f8; }
+
+@media (max-width: 660px) {
+  .tasks-filters { width: 100%; }
+  .tasks-filters > .form-select { flex: 1 1 130px; min-width: 0; }
+  .tasks-filters .form-select-control { width: 100%; min-width: 0; }
+  .tasks-toolbar .guest-tabs { max-width: 100%; }
+  .task-table tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-wrap: anywhere; }
+  .task-table tbody th:first-child { padding-inline-end: 45px; }
+  .task-table .task-edit { min-width: 40px; min-height: 40px; }
+}

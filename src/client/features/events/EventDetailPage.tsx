@@ -43,11 +43,11 @@ export function EventDetailPage({ event, base, admin, titleSlot, actionsSlot, on
   const guestPath = base.replace(/\/events$/, "/guests");
   const tasksPath = base.replace(/\/events$/, "/tasks");
   const eventQuery = `?eventId=${encodeURIComponent(event.id)}`;
-  const breadcrumb = <><Link className="button button-secondary" to={base}><Icon name="arrow_back" /> Events</Link>
+  const breadcrumb = <><Link className="button button-secondary event-detail-back-link" to={base} aria-label="Back to events"><Icon name="arrow_back" /> <span>Events</span></Link>
     <span aria-hidden="true">/</span><strong>{event.name}</strong></>;
   const controls = <>
-    {admin && <button className="button button-secondary event-delete-action" type="button" onClick={onDelete}>
-      <Icon name="delete" /> Delete
+    {admin && <button className="button button-secondary event-delete-action" type="button" onClick={onDelete} aria-label="Delete">
+      <Icon name="delete" /> <span>Delete</span>
     </button>}
     <Link to={`${base}/${event.id}/edit`} state={{ fromEventDetails: true }} className="button button-primary">
       <Icon name="edit" /> Edit event

@@ -121,3 +121,20 @@
   .gallery-upload-dialog .event-dialog-actions { margin-inline: 14px; }
   .gallery-drop-zone { min-height: 166px; }
 }
+
+@media (max-width: 660px) {
+  .photo-gallery { gap: 10px; }
+  .gallery-heading { align-items: center; }
+  .gallery-heading .button,
+  .gallery-load-more .button { min-height: 44px; }
+  .gallery-toolbar { min-width: 0; }
+  .gallery-filters {
+    flex: 1 1 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 3px;
+  }
+  .gallery-filters .button { flex: 0 0 auto; white-space: nowrap; min-height: 36px; }
+  .gallery-sort { width: 100%; }
+}

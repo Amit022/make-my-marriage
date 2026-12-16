@@ -40,3 +40,10 @@
   .schedule-cues li { grid-template-columns: 62px minmax(0, 1fr) auto; gap: 7px; padding-inline: 10px; }
   .schedule-notes-row { grid-template-columns: minmax(0, 1fr); }
 }
+
+@media (max-width: 660px) {
+  .schedule-workspace { gap: 10px; }
+  .schedule-heading > .schedule-toolbar { width: 100%; }
+  .schedule-heading .form-select-control { width: 100%; max-width: none; min-height: 42px; }
+  .schedule-cues li > .button { min-width: 40px; min-height: 42px; }
+}

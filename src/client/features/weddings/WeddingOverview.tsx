@@ -6,7 +6,7 @@ import { EventForm } from "../events/EventForm.js";
 import { useWorkspaceToast } from "../../components/WorkspaceToasts.js";
 import { taskLabels, taskToday, type TaskOptions, type WeddingTask } from "../../../shared/contracts/task.js";
 import { TaskDialog, TasksWorkspace } from "../tasks/TasksWorkspace.js";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { EventDialog, EventsWorkspace, type EventPage } from "../events/EventsWorkspace.js";
 import { eventTimeLabel, localEventTime } from "../events/event-time.js";
@@ -109,6 +109,9 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
   const [partnerStatus, setPartnerStatus] = useState(wedding.partnerStatus);
   const [inviteKind, setInviteKind] = useState<"partner" | "organizer" | null>(null);
   const { hash, pathname, search, state } = useLocation();
+  const [openMenuPath, setOpenMenuPath] = useState<string>();
+  const mobileMenuOpen = openMenuPath === pathname;
+  const sidebarId = useId();
   const main = useRef<HTMLElement>(null);
   const [eventTitleSlot, setEventTitleSlot] = useState<HTMLDivElement | null>(null);
   const [eventActionsSlot, setEventActionsSlot] = useState<HTMLDivElement | null>(null);
@@ -242,45 +245,11 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
 
   return (
     <div className={`overview-layout ${modern ? "overview-layout-modern" : "overview-layout-guests"}${taskPage ? " overview-layout-tasks" : ""}${organizersPage ? " overview-layout-organizers" : ""}${schedulePage ? " overview-layout-schedule" : ""}`}>
-      <aside className="overview-sidebar">
-        <div className="overview-sidebar-heading"><Link to="/" className="dashboard-brand" aria-label="Make My Marriage home"><DashboardBrand /></Link></div>
-        {modern && <section className="overview-wedding-card" aria-label="Wedding summary">
-          <div><strong>{couple}</strong>{countdown && <span className="overview-tag" data-tone="rose">{countdown.replace(/ days? to go$/, "d left")}</span>}</div>
-          <p>{sample ? "14–16 Nov 2027 · Udaipur" : `${formatWeddingDate(wedding.weddingDate)} · ${wedding.primaryLocation}`}</p>
-          {readiness !== undefined && <div className="overview-readiness" title={sample ? undefined : readinessLabel}>
-            <div><span>Readiness</span><strong>{readiness}%</strong></div>
-            <progress aria-label={sample ? "Sample wedding readiness" : readinessLabel} value={readiness} max={100} />
-          </div>}
-        </section>}
-        <nav aria-label="Wedding dashboard sections" className="overview-navigation overview-navigation-grouped">
-          {navigation.map(([group, items]) => <div className="overview-nav-group" key={group}>
-            <span className="overview-nav-label">{group}</span>
-            {items.map(([icon, label, id]) => {
-              if ((id === "budget" || label === "Organizers") && role !== "admin") return null;
-              const active = galleryPage ? id === "gallery" : comingSoonPage ? id === comingSoonPage : schedulePage ? id === "schedule" : organizersPage ? id === "organizers" : budgetPage ? id === "budget" : taskPage ? id === "tasks" : eventPage ? id === "events" : guestPage ? id === "guests" : id === "wedding-overview";
-              const badge = sample ? sampleNavBadges[label] : id === "events" ? eventCount : id === "tasks" && taskCount !== undefined ? `${taskCount} open`
-                : id === "guests" && guestSummary ? `${guestSummary.confirmed}/${guestSummary.invited}`
-                : id === "guests" && invites ? `${attending}/${invites}` : label === "Organizers" ? "Admin" : undefined;
-              const content = <><Icon name={icon} /> {label}{badge !== undefined && <small data-section={id || label}>{badge}</small>}</>;
-              const href = isComingSoonPage(id) ? `${workspacePath}/${id}` : id === "guests" ? guestsPath : id === "events" ? eventsPath : id === "tasks" ? tasksPath
-                : id === "gallery" ? `${workspacePath}/gallery` : id === "schedule" ? `${workspacePath}/schedule` : id === "budget" ? budgetPath : id === "organizers" ? `${workspacePath}/organizers` : role === "admin" && id === "wedding-overview" ? workspacePath : undefined;
-              return href ? <Link key={label} to={href} aria-current={active ? "page" : undefined}
-                className={active ? "overview-nav-current" : undefined}>{content}</Link>
-                : <span key={label} className="overview-nav-soon">{content}</span>;
-            })}
-          </div>)}
-        </nav>
-        <div className="overview-guest-card">
-          <div>
-            <h2>Guest Wedding Page</h2>
-            <span className="overview-guest-dot" aria-hidden="true" />
-            <p>Guests RSVP &amp; view event details {sample ? "without an account." : "through their invitation link."}</p>
-            <div className="overview-guest-actions">{galleryPage ? <Link className="button button-primary" to={`${workspacePath}/gallery${galleryGuestPreview ? "" : "?preview=guest"}`}>{galleryGuestPreview ? "Back to planner gallery" : "Preview guest gallery"}</Link> : guestActions}</div>
-          </div>
-        </div>
-      </aside>
-
       <header className="overview-topbar" data-workspace-header={eventListPage ? "events" : eventDetailLayout ? "event" : "standard"}>
+        <button type="button" className="overview-menu-toggle" aria-label="Workspace menu" aria-expanded={mobileMenuOpen}
+          aria-controls={sidebarId} onClick={() => setOpenMenuPath(mobileMenuOpen ? undefined : pathname)}>
+          <Icon name={mobileMenuOpen ? "close" : "menu"} />
+        </button>
         {eventDetailLayout ? <div className="overview-topbar-details" ref={setEventTitleSlot} /> : <div className="overview-topbar-details">
           <strong>{couple}</strong>
           <span>{sample ? "Nov 14–16, 2027 · Udaipur" : <><time dateTime={wedding.weddingDate}>{formatWeddingDate(wedding.weddingDate)}</time> · {wedding.primaryLocation}</>}</span>
@@ -303,6 +272,49 @@ export function WeddingOverview({ wedding, settings, displayName, guestPage, eve
           {overview && <button type="button" className="button button-primary overview-create" onClick={openEvent}><Icon name="add" /> Create event</button>}
         </div>
       </header>
+
+      <aside id={sidebarId} className="overview-sidebar" data-menu-open={mobileMenuOpen}>
+        <div className="overview-sidebar-heading"><Link to="/" className="dashboard-brand" aria-label="Make My Marriage home"><DashboardBrand /></Link></div>
+        {modern && <section className="overview-wedding-card" aria-label="Wedding summary">
+          <div><strong>{couple}</strong>{countdown && <span className="overview-tag" data-tone="rose">{countdown.replace(/ days? to go$/, "d left")}</span>}</div>
+          <p>{sample ? "14–16 Nov 2027 · Udaipur" : `${formatWeddingDate(wedding.weddingDate)} · ${wedding.primaryLocation}`}</p>
+          {readiness !== undefined && <div className="overview-readiness" title={sample ? undefined : readinessLabel}>
+            <div><span>Readiness</span><strong>{readiness}%</strong></div>
+            <progress aria-label={sample ? "Sample wedding readiness" : readinessLabel} value={readiness} max={100} />
+          </div>}
+        </section>}
+        <nav aria-label="Wedding dashboard sections" className="overview-navigation overview-navigation-grouped" onKeyDown={(event) => {
+          if (event.key === "Escape" && mobileMenuOpen) {
+            setOpenMenuPath(undefined);
+            event.currentTarget.closest(".overview-layout")?.querySelector<HTMLButtonElement>(".overview-menu-toggle")?.focus();
+          }
+        }}>
+          {navigation.map(([group, items]) => <div className="overview-nav-group" key={group}>
+            <span className="overview-nav-label">{group}</span>
+            {items.map(([icon, label, id]) => {
+              if ((id === "budget" || label === "Organizers") && role !== "admin") return null;
+              const active = galleryPage ? id === "gallery" : comingSoonPage ? id === comingSoonPage : schedulePage ? id === "schedule" : organizersPage ? id === "organizers" : budgetPage ? id === "budget" : taskPage ? id === "tasks" : eventPage ? id === "events" : guestPage ? id === "guests" : id === "wedding-overview";
+              const badge = sample ? sampleNavBadges[label] : id === "events" ? eventCount : id === "tasks" && taskCount !== undefined ? `${taskCount} open`
+                : id === "guests" && guestSummary ? `${guestSummary.confirmed}/${guestSummary.invited}`
+                : id === "guests" && invites ? `${attending}/${invites}` : label === "Organizers" ? "Admin" : undefined;
+              const content = <><Icon name={icon} /> {label}{badge !== undefined && <small data-section={id || label}>{badge}</small>}</>;
+              const href = isComingSoonPage(id) ? `${workspacePath}/${id}` : id === "guests" ? guestsPath : id === "events" ? eventsPath : id === "tasks" ? tasksPath
+                : id === "gallery" ? `${workspacePath}/gallery` : id === "schedule" ? `${workspacePath}/schedule` : id === "budget" ? budgetPath : id === "organizers" ? `${workspacePath}/organizers` : role === "admin" && id === "wedding-overview" ? workspacePath : undefined;
+              return href ? <Link key={label} to={href} data-section={id} onClick={() => setOpenMenuPath(undefined)} aria-current={active ? "page" : undefined}
+                className={active ? "overview-nav-current" : undefined}>{content}</Link>
+                : <span key={label} className="overview-nav-soon">{content}</span>;
+            })}
+          </div>)}
+        </nav>
+        <div className="overview-guest-card">
+          <div>
+            <h2>Guest Wedding Page</h2>
+            <span className="overview-guest-dot" aria-hidden="true" />
+            <p>Guests RSVP &amp; view event details {sample ? "without an account." : "through their invitation link."}</p>
+            <div className="overview-guest-actions">{galleryPage ? <Link className="button button-primary" to={`${workspacePath}/gallery${galleryGuestPreview ? "" : "?preview=guest"}`}>{galleryGuestPreview ? "Back to planner gallery" : "Preview guest gallery"}</Link> : guestActions}</div>
+          </div>
+        </div>
+      </aside>
 
       <main ref={main} className="overview-main" id="wedding-overview" tabIndex={0} aria-label="Wedding workspace content">
         {galleryPage ? (
